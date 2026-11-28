@@ -1,0 +1,18 @@
+# pyswisseph3
+
+Official Python wrapper for Swiss Ephemeris 3 (SE3), maintained by Astrodienst AG.
+
+**Status:** in preparation. There is no release yet, and the package is not yet on PyPI.
+
+## About
+
+pyswisseph3 gives Python programs access to the Swiss Ephemeris 3 C library.
+
+- The SE3 C library will be included as a git submodule, pinned to an SE3 release tag.
+- The C API of SE3 is the same as that of Swiss Ephemeris 2.x, except that the Moshier ephemeris has been removed.
+- Ephemeris data for the years 1200 to 2400 is compiled into the library, so no ephemeris files need to be installed for that period.
+- The Python functions follow the C API, for example in the indexing of house cusps.
+
+## License
+
+pyswisseph3 will be released under the same dual license as Swiss Ephemeris: the GNU Affero General Public License (AGPL), or the Astrodienst commercial license.

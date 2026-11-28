@@ -13,6 +13,22 @@ pyswisseph3 gives Python programs access to the Swiss Ephemeris 3 C library.
 - Ephemeris data for the years 1200 to 2400 is compiled into the library, so no ephemeris files need to be installed for that period.
 - The Python functions follow the C API, for example in the indexing of house cusps.
 
+## Usage
+
+```
+pip install pyswisseph3
+```
+
+```python
+import swisseph as swe
+```
+
+The module is called `swisseph`, as in pyswisseph and pysweph. Uninstall those packages first, so that only one `swisseph` module is installed:
+
+```
+pip uninstall pyswisseph pysweph
+```
+
 ## License
 
 pyswisseph3 will be released under the same dual license as Swiss Ephemeris: the GNU Affero General Public License (AGPL), or the Astrodienst commercial license.

@@ -23,8 +23,13 @@
  *  https://github.com/sailorfe/pysweph
  *  Copyright (c) 2025-2026 sailorfe
  */
-#define PYSWEPH_VERSION         20260201
-#define PYSWEPH_RELEASE         "2.10.3.4"
+/* Version of pyswisseph3, defined only here: setup.py reads PYSWE3_RELEASE
+ * as the package version. In Python: swisseph.__release__ = PYSWE3_RELEASE,
+ * swisseph.__version__ = PYSWE3_DATE (yyyymmdd, as in pyswisseph). The
+ * version of the Swiss Ephemeris library is swisseph.version.
+ * Numbering 0.x until the first release (Alois, 2026-11-29). */
+#define PYSWE3_RELEASE          "0.1.0"
+#define PYSWE3_DATE             20261129
 
 /* Set the default argument for set_ephe_path function */
 #ifndef PYSWE_DEFAULT_EPHE_PATH
@@ -6350,8 +6355,8 @@ PyMODINIT_FUNC PyInit_swisseph(void)
     PYSWE_INT(m, "MOD_SIDT_DEFAULT", SEMOD_SIDT_DEFAULT);
 
 
-    PyModule_AddIntConstant(m, "__version__", PYSWEPH_VERSION);
-    PyModule_AddStringConstant(m, "__release__", PYSWEPH_RELEASE);
+    PyModule_AddIntConstant(m, "__version__", PYSWE3_DATE);
+    PyModule_AddStringConstant(m, "__release__", PYSWE3_RELEASE);
     PyModule_AddStringConstant(m, "version", swe_version(buf));
 
     if (PyErr_Occurred())

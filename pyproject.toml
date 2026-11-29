@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel", "setuptools-scm>=9"]
+requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "pyswisseph3"
-dynamic = ["version"]
+dynamic = ["version"]  # from PYSWE3_RELEASE in pyswisseph3.c, see setup.py
 description = "Official Python wrapper for Swiss Ephemeris 3, maintained by Astrodienst"
 readme = "README.md"
 requires-python = ">=3.8"
@@ -42,7 +42,3 @@ Issues = "https://github.com/aloistr/pyswisseph3/issues"
 
 [tool.setuptools]
 packages = []
-
-[tool.setuptools_scm]
-version_scheme = "guess-next-dev"
-local_scheme = "no-local-version"

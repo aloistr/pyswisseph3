@@ -20,8 +20,14 @@
 # The SE3 C library is compiled into the module from the sources in libswe/
 # (the SE3 repository); a system libswe of Swiss Ephemeris 2.x is never used.
 
+import re
 import sys
 from setuptools import setup, Extension
+
+# The package version is defined once, in pyswisseph3.c (PYSWE3_RELEASE),
+# so that it always equals swisseph.__release__
+with open('pyswisseph3.c') as f:
+    version = re.search(r'#define PYSWE3_RELEASE\s+"([^"]+)"', f.read()).group(1)
 
 # SE3 library sources, as SWEOBJ in the SE3 makefile;
 # sepl_18.c and sepl_12.c hold the compiled-in planetary ephemeris 1200-2400
@@ -66,6 +72,6 @@ swemodule = Extension(
     extra_compile_args=cflags,
 )
 
-setup(ext_modules=[swemodule])
+setup(version=version, ext_modules=[swemodule])
 
 # vi: set fenc=utf-8 ff=unix et sw=4 ts=4 sts=4 :

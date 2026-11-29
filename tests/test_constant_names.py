@@ -32,8 +32,7 @@ class TestConstantNames(unittest.TestCase):
             self.assertEqual(len(cnames), 1, name)
             self.assertEqual(getattr(swe, cnames[0]), value, name)
             n += 1
-        # 337 constants in pyswisseph3.c, 13 of them (SE_HELIACAL_*) in an
-        # "#if 0" block, i.e. not in the module
+        # all 324 constants of pyswisseph3.c with a pyswisseph name
         self.assertEqual(n, 324)
 
     def test_all_se3_constants(self):

@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+
+# Copyright (C) 2026 Astrodienst AG, Switzerland.  All rights reserved.
+#
+# This file is part of pyswisseph3, the Python extension to Swiss Ephemeris,
+# maintained by Astrodienst AG.
+#
+# License: Swiss Ephemeris dual license, either the GNU Affero General Public
+# License (AGPL) or the Swiss Ephemeris Professional License; see the file
+# LICENSE for the conditions. Distributed with NO WARRANTY OF ANY KIND.
+#
+# Based on pyswisseph by Stanislas Marquis,
+# https://github.com/astrorigin/pyswisseph
+# Copyright (c) 2007-2023 Stanislas Marquis
+# Includes changes from pysweph by sailorfe, https://github.com/sailorfe/pysweph
+# Copyright (c) 2025-2026 sailorfe
+
+# Build of the extension module "swisseph". The metadata is in pyproject.toml.
+# The SE3 C library is compiled into the module from the sources in libswe/
+# (the SE3 repository); a system libswe of Swiss Ephemeris 2.x is never used.
+
+import sys
+from setuptools import setup, Extension
+
+# SE3 library sources, as SWEOBJ in the SE3 makefile;
+# sepl_18.c and sepl_12.c hold the compiled-in planetary ephemeris 1200-2400
+swe_sources = [
+    'libswe/swecl.c',
+    'libswe/swedate.c',
+    'libswe/swehel.c',
+    'libswe/swehouse.c',
+    'libswe/swejpl.c',
+    'libswe/swemmoon.c',
+    'libswe/swemplan.c',
+    'libswe/sweph.c',
+    'libswe/swephlib.c',
+    'libswe/sepl_18.c',
+    'libswe/sepl_12.c',
+]
+
+# SE3 headers: a change in one of them rebuilds the module
+swe_depends = [
+    'libswe/swedll.h',
+    'libswe/swehouse.h',
+    'libswe/swejpl.h',
+    'libswe/swenut2000a.h',
+    'libswe/sweodef.h',
+    'libswe/sweph.h',
+    'libswe/swephexp.h',
+    'libswe/swephlib.h',
+]
+
+# Compiler flags per platform
+cflags = []
+if sys.platform in ['win32', 'win_amd64']:  # Windows
+    cflags.append('-D_CRT_SECURE_NO_WARNINGS')
+elif sys.platform == 'darwin':  # macOS
+    cflags.append('-Wno-error=unused-command-line-argument-hard-error-in-future')
+
+swemodule = Extension(
+    'swisseph',
+    sources=['pyswisseph3.c'] + swe_sources,
+    depends=swe_depends,
+    include_dirs=['libswe'],
+    extra_compile_args=cflags,
+)
+
+setup(ext_modules=[swemodule])
+
+# vi: set fenc=utf-8 ff=unix et sw=4 ts=4 sts=4 :

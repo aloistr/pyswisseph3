@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel", "setuptools-scm>=9"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pyswisseph3"
+dynamic = ["version"]
+description = "Official Python wrapper for Swiss Ephemeris 3, maintained by Astrodienst"
+readme = "README.md"
+requires-python = ">=3.8"
+license = { file = "LICENSE" }
+authors = [
+    {name = "Astrodienst AG"},
+]
+maintainers = [
+    {name = "Astrodienst AG"},
+]
+keywords = ["astrology", "ephemeris", "swisseph", "astronomy"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Religion",
+    "Programming Language :: C",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Religion",
+    "Topic :: Scientific/Engineering :: Astronomy",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+
+[project.urls]
+Homepage = "https://github.com/aloistr/pyswisseph3"
+Documentation = "https://www.astro.com/swisseph/swephprg.htm"
+Repository = "https://github.com/aloistr/pyswisseph3"
+Issues = "https://github.com/aloistr/pyswisseph3/issues"
+"Swiss Ephemeris" = "https://www.astro.com/swisseph/"
+
+[tool.setuptools]
+packages = []
+
+[tool.setuptools_scm]
+version_scheme = "guess-next-dev"
+local_scheme = "no-local-version"

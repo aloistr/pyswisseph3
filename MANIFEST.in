@@ -1,0 +1,15 @@
+# Files of the pyswisseph3 source distribution (sdist), besides the ones
+# setuptools adds by itself (pyproject.toml, setup.py, README.md, LICENSE).
+include LICENSE README.md pyproject.toml setup.py pyswisseph3.c
+graft tests
+prune tests/reference/__pycache__
+prune tests/__pycache__
+
+# SE3 library: only the sources and headers the module is built from
+# (see setup.py), not the SE3 test programs (swetest.c etc.) or ephe/
+include libswe/LICENSE
+include libswe/swecl.c libswe/swedate.c libswe/swehel.c libswe/swehouse.c
+include libswe/swejpl.c libswe/swemmoon.c libswe/swemplan.c libswe/sweph.c
+include libswe/swephlib.c libswe/sepl_18.c libswe/sepl_12.c
+include libswe/swedll.h libswe/swehouse.h libswe/swejpl.h libswe/swenut2000a.h
+include libswe/sweodef.h libswe/sweph.h libswe/swephexp.h libswe/swephlib.h

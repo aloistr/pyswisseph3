@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+
+import swisseph as swe
+import unittest
+
+class TestSweLunOccult(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        swe.set_ephe_path()
+
+    def test_01(self):
+        jd = 2454466.5
+        pl = swe.VENUS
+        flags = swe.FLG_SWIEPH
+
+        rflags, tret = swe.lun_occult_when_glob(jd, pl, flags, 0)
+
+        self.assertEqual(rflags, 5)
+        self.assertEqual(len(tret), 10)
+        t1 = (2454531.2969446164, 2454531.3051413903, 2454531.1986107472,
+                2454531.3951519183, 2454531.1988857933, 2454531.3948779246,
+                2454531.220595811, 2454531.373183743, 0.0, 0.0)
+        for i in range(10):
+            self.assertAlmostEqual(tret[i], t1[i])
+
+        tjdut = tret[0]
+        rflags, geopos, attr = swe.lun_occult_where(tjdut, pl, flags)
+
+        self.assertEqual(rflags, 5)
+        self.assertEqual(len(geopos), 10)
+        t1 = (-132.44828219733583, -3.2243430654727505, 0.0, 0.0, 0.0, 0.0,
+                0.0, 0.0, 0.0, 0.0)
+        for i in range(10):
+            self.assertAlmostEqual(geopos[i], t1[i])
+
+        self.assertEqual(len(attr), 20)
+        t1 = (86.7602911928246, 172.3817535624277, 29765.45392134111,
+                -3458.988835226528, 336.20448868084856, 76.84496243580249,
+                76.84875298355108, 9.391510108767544e-06, 0.0, 0.0, 0.0,
+                0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        for i in range(20):
+            self.assertAlmostEqual(attr[i], t1[i])
+
+        rflags, tret, attr = swe.lun_occult_when_loc(jd, pl, geopos[:3], flags)
+
+        self.assertEqual(rflags, 32644)
+        self.assertEqual(len(tret), 10)
+        t1 = (2454531.296943491, 2454531.2598335156, 2454531.2602924206,
+                2454531.3328165575, 2454531.333255735, 0.0, 0.0, 0.0, 0.0, 0.0)
+        for i in range(10):
+            self.assertAlmostEqual(tret[i], t1[i])
+
+        self.assertEqual(len(attr), 20)
+        t1 = (86.76082727018915, 172.38174847821804, 29765.452165542687, -3458.988834960094,
+                336.20292949975664, 76.84479894385983, 76.84858954041344,
+                7.73124918760008e-06, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                0.0, 0.0, 0.0, 0.0, 0.0)
+        for i in range(20):
+            self.assertAlmostEqual(attr[i], t1[i])
+
+if __name__ == '__main__':
+    unittest.main()
+
+# vi: sw=4 ts=4 et

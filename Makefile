@@ -1,0 +1,26 @@
+# pyswisseph3 Makefile
+# libswe must point to the SE3 sources (symlink now, git submodule later).
+
+PYTHON := python3
+
+.DEFAULT_GOAL := build
+
+.PHONY: build test sdist wheel clean
+
+# build the module in place (swisseph.*.so next to setup.py)
+build:
+	$(PYTHON) setup.py build_ext --inplace
+
+# run the tests; tests/__init__.py sets SE_EPHE_PATH to libswe/ephe
+test: build
+	$(PYTHON) -m unittest discover -s tests -t .
+
+# source distribution and wheel in dist/ (needs: pip install build)
+sdist:
+	$(PYTHON) -m build --sdist --no-isolation
+
+wheel:
+	$(PYTHON) -m build --wheel --no-isolation
+
+clean:
+	rm -rf build dist *.egg-info swisseph*.so

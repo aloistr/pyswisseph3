@@ -29,6 +29,14 @@ The module is called `swisseph`, as in pyswisseph and pysweph. Uninstall those p
 pip uninstall pyswisseph pysweph
 ```
 
+Constants have the names of the Swiss Ephemeris C library, as in the Swiss Ephemeris manual, e.g. `swe.SE_SUN`, `swe.SEFLG_SPEED`, `swe.SE_GREG_CAL`. The shorter names of pyswisseph (`swe.SUN`, `swe.FLG_SPEED`, `swe.GREG_CAL`) remain available for compatibility.
+
 ## License
 
 pyswisseph3 will be released under the same dual license as Swiss Ephemeris: the GNU Affero General Public License (AGPL), or the Astrodienst commercial license.
+
+## Credits
+
+Based on pyswisseph by Stanislas Marquis, https://github.com/astrorigin/pyswisseph
+
+With changes from pysweph by sailorfe, https://github.com/sailorfe/pysweph

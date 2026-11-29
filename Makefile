@@ -5,7 +5,7 @@ PYTHON := python3
 
 .DEFAULT_GOAL := build
 
-.PHONY: build test sdist wheel clean
+.PHONY: build test sdist wheel docs clean
 
 # build the module in place (swisseph.*.so next to setup.py)
 build:
@@ -21,6 +21,10 @@ sdist:
 
 wheel:
 	$(PYTHON) -m build --wheel --no-isolation
+
+# documentation in build/docs (needs: pip install sphinx myst-parser)
+docs: build
+	$(PYTHON) -m sphinx -b html docs build/docs
 
 clean:
 	rm -rf build dist *.egg-info swisseph*.so

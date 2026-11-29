@@ -1,0 +1,113 @@
+# Quickstart
+
+```{note}
+Draft for review, 29 November 2026. Points marked "to be completed" are
+open.
+```
+
+## Installation
+
+pyswisseph3 is not released yet; PyPI has only a placeholder (0.0.1).
+After the release it is installed with:
+
+```
+pip install pyswisseph3
+```
+
+The module is called `swisseph`, as in pyswisseph and pysweph. Uninstall
+those packages first, so that only one `swisseph` module is installed:
+
+```
+pip uninstall pyswisseph pysweph
+```
+
+The Swiss Ephemeris 3 library is compiled into the module; no separate
+library has to be installed.
+
+## A first calculation
+
+```python
+import swisseph as swe
+
+jd = swe.julday(2026, 11, 29, 12.0)                # Julian day, Universal Time
+xx, retflags = swe.calc_ut(jd, swe.SE_SUN)         # position of the Sun
+longitude, latitude, distance = xx[0], xx[1], xx[2]
+
+cusps, ascmc = swe.houses(jd, 47.37, 8.55, b'P')   # Placidus houses, Zurich
+house1 = cusps[1]                                  # cusp of house 1
+midheaven = ascmc[swe.SE_MC]
+```
+
+Every function is described in its docstring, e.g. `help(swe.calc_ut)`,
+and in the [API reference](api.md).
+
+## Ephemeris files
+
+The ephemeris data of the planets and the Moon for the years 1200 to 2400
+is compiled into the library: for this period no files are needed.
+Files are needed for other years (e.g. `sepl_06.se3` for the 11th
+century), for asteroids, for fixed stars (`sefstars.txt`) and for the JPL
+ephemeris. Without them, the functions raise `swisseph.Error`, e.g.
+"SwissEph file 'sepl_06.se3' not found".
+
+Tell Swiss Ephemeris where the files are, before any other calculation:
+
+```python
+swe.set_ephe_path('/path/to/ephe')
+```
+
+Several directories can be given, separated by `:` (Linux, macOS) or `;`
+(Windows). Asteroid files are looked for in the subdirectories `ast0`,
+`ast1`, ... of the ephemeris directory. If the environment variable
+`SE_EPHE_PATH` is set, it is used instead of the path given.
+
+Download location of the SE3 ephemeris files: to be completed.
+
+## Warnings and errors
+
+A fatal error raises `swisseph.Error`. Warnings of the C library, e.g.
+about a fallback, are returned in the attribute `serr` of the result,
+which otherwise behaves like a plain tuple or float:
+
+```python
+res = swe.houses(jd, 70.0, 20.0, b'P')   # Placidus is impossible at 70 north
+cusps, ascmc = res                       # Porphyry houses instead
+print(res.serr)                          # within polar circle, switched to Porphyry
+```
+
+`serr` is `""` if there is no warning.
+
+## Differences from pyswisseph and pysweph
+
+- **House cusps** follow the C library: `cusps` has 13 values, `cusps[0]`
+  is unused and house n is `cusps[n]` (37 values for Gauquelin sectors).
+  pyswisseph returned 12 values with house 1 in `cusps[0]`.
+- **Within the polar circle**, the house functions return Porphyry houses
+  with a warning in `serr`; pyswisseph raised `swisseph.Error`.
+- **Warnings** are in the attribute `serr`. pysweph returned them as an
+  additional tuple element of `calc`, `calc_ut`, `calc_pctr` and
+  `deltat_ex`; in pyswisseph3 `xx, retflags = swe.calc_ut(...)` works as
+  in pyswisseph.
+- **Constants** have the names of the C library (`SE_SUN`, `SEFLG_SPEED`,
+  `SE_GREG_CAL`); the pyswisseph names (`SUN`, `FLG_SPEED`, `GREG_CAL`)
+  remain available.
+- **Moshier ephemeris** is removed in Swiss Ephemeris 3. `SEFLG_MOSEPH`
+  still exists for old programs, but equals `SEFLG_SWIEPH`;
+  `TIDAL_MOSEPH`, `FNAME_DFT2` and `SIMULATE_VICTORVB` are gone.
+- `vis_limit_mag()` returns its result code as an int (pyswisseph: float).
+- Bugs of pyswisseph are fixed, among them: `mooncross_node_ut()` returned
+  Terrestrial Time instead of Universal Time; `lun_eclipse_when_loc()`
+  returned wrong values in `attr[11]` to `attr[19]`;
+  `lun_occult_when_loc()` limited `attr[0]` and `attr[2]` to 1; `d2l()`
+  was wrong for negative numbers; `houses()` with `b'g'` returned only 13
+  of the Gauquelin values; `vis_limit_mag()` changed the string passed to
+  it.
+- Versions: `swe.__release__` is the version of pyswisseph3,
+  `swe.version` the version of the Swiss Ephemeris library (3.00.00).
+
+## Further reading
+
+The Swiss Ephemeris documentation explains the astronomical background,
+e.g. ayanamshas, house systems and Delta T:
+<https://www.astro.com/swisseph/> (to be completed: link to the SE3
+manual).

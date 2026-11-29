@@ -266,7 +266,7 @@ PyDoc_STRVAR(pyswe_azalt__doc__,
 
 static PyObject * pyswe_azalt FUNCARGS_KEYWDS
 {
-    double jd, geo[3], xin[3], press, temp, xaz[3];
+    double jd, geo[3], xin[3], press, temp, xaz[3] = {0};
     int i, flag;
     PyObject *pygeo, *pyxin;
     char err[128] = {0};
@@ -325,7 +325,7 @@ PyDoc_STRVAR(pyswe_azalt_rev__doc__,
 
 static PyObject * pyswe_azalt_rev FUNCARGS_KEYWDS
 {
-    double jd, geo[3], xin[2], xout[2];
+    double jd, geo[3], xin[2], xout[2] = {0};
     int i, flag;
     char err[128] = {0};
     PyObject *pygeo;
@@ -374,7 +374,7 @@ PyDoc_STRVAR(pyswe_calc__doc__,
 
 static PyObject * pyswe_calc FUNCARGS_KEYWDS
 {
-    double jd, xx[6];
+    double jd, xx[6] = {0};
     int ret, pl, flag = SEFLG_SWIEPH|SEFLG_SPEED;
     char err[256] = {0};
     static char *kwlist[] = {"tjdet", "planet", "flags", NULL};
@@ -420,7 +420,7 @@ PyDoc_STRVAR(pyswe_calc_pctr__doc__,
 
 static PyObject * pyswe_calc_pctr FUNCARGS_KEYWDS
 {
-    double jd, xx[6];
+    double jd, xx[6] = {0};
     int ret, pl, plctr, flag = SEFLG_SWIEPH|SEFLG_SPEED;
     char err[256] = {0};
     static char* kwlist[] = {"tjdet", "planet", "center", "flags", NULL};
@@ -478,7 +478,7 @@ PyDoc_STRVAR(pyswe_calc_ut__doc__,
 
 static PyObject * pyswe_calc_ut FUNCARGS_KEYWDS
 {
-    double jd, xx[6];
+    double jd, xx[6] = {0};
     int ret, pl, flag = SEFLG_SWIEPH|SEFLG_SPEED;
     char err[256] = {0};
     static char *kwlist[] = {"tjdut", "planet", "flags", NULL};
@@ -544,7 +544,7 @@ PyDoc_STRVAR(pyswe_cotrans__doc__,
 
 static PyObject * pyswe_cotrans FUNCARGS_KEYWDS
 {
-    double xpo[3], xpn[3], eps;
+    double xpo[3], xpn[3] = {0}, eps;
     PyObject *o;
     int i;
     char err[128] = {0};
@@ -591,7 +591,7 @@ PyDoc_STRVAR(pyswe_cotrans_sp__doc__,
 
 static PyObject * pyswe_cotrans_sp FUNCARGS_KEYWDS
 {
-    double xpo[6], xpn[6], eps;
+    double xpo[6], xpn[6] = {0}, eps;
     int i;
     PyObject *o;
     char err[128] = {0};
@@ -1239,8 +1239,8 @@ PyDoc_STRVAR(pyswe_fixstar__doc__,
 
 static PyObject * pyswe_fixstar FUNCARGS_KEYWDS
 {
-    char *star, st[(SE_MAX_STNAME*2)+1], err[256] = {0};
-    double jd, xx[6];
+    char *star, st[(SE_MAX_STNAME*2)+1] = {0}, err[256] = {0};
+    double jd, xx[6] = {0};
     int ret, flag = SEFLG_SWIEPH;
     static char *kwlist[] = {"star", "tjdet", "flags", NULL};
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "sd|i", kwlist,
@@ -1286,8 +1286,8 @@ PyDoc_STRVAR(pyswe_fixstar2__doc__,
 
 static PyObject * pyswe_fixstar2 FUNCARGS_KEYWDS
 {
-    char *star, st[(SE_MAX_STNAME*2)+1], err[256] = {0};
-    double jd, xx[6];
+    char *star, st[(SE_MAX_STNAME*2)+1] = {0}, err[256] = {0};
+    double jd, xx[6] = {0};
     int ret, flag = SEFLG_SWIEPH;
     static char *kwlist[] = {"star", "tjdet", "flags", NULL};
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "sd|i", kwlist,
@@ -1343,7 +1343,7 @@ PyDoc_STRVAR(pyswe_fixstar2_mag__doc__,
 
 static PyObject * pyswe_fixstar2_mag FUNCARGS_KEYWDS
 {
-    char *star, st[(SE_MAX_STNAME*2)+1], err[256] = {0};
+    char *star, st[(SE_MAX_STNAME*2)+1] = {0}, err[256] = {0};
     int ret;
     double mag;
     static char *kwlist[] = {"star", NULL};
@@ -1416,8 +1416,8 @@ PyDoc_STRVAR(pyswe_fixstar2_ut__doc__,
 
 static PyObject * pyswe_fixstar2_ut FUNCARGS_KEYWDS
 {
-    char *star, st[(SE_MAX_STNAME*2)+1], err[256] = {0};
-    double jd, xx[6];
+    char *star, st[(SE_MAX_STNAME*2)+1] = {0}, err[256] = {0};
+    double jd, xx[6] = {0};
     int ret, flag = SEFLG_SWIEPH;
     static char *kwlist[] = {"star", "tjdut", "flags", NULL};
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "sd|i", kwlist,
@@ -1463,7 +1463,7 @@ PyDoc_STRVAR(pyswe_fixstar_mag__doc__,
 
 static PyObject * pyswe_fixstar_mag FUNCARGS_KEYWDS
 {
-    char *star, st[(SE_MAX_STNAME*2)+1], err[256] = {0};
+    char *star, st[(SE_MAX_STNAME*2)+1] = {0}, err[256] = {0};
     int ret;
     double mag;
     static char *kwlist[] = {"star", NULL};
@@ -1521,8 +1521,8 @@ PyDoc_STRVAR(pyswe_fixstar_ut__doc__,
 
 static PyObject * pyswe_fixstar_ut FUNCARGS_KEYWDS
 {
-    char *star, st[(SE_MAX_STNAME*2)+1], err[256] = {0};
-    double jd, xx[6];
+    char *star, st[(SE_MAX_STNAME*2)+1] = {0}, err[256] = {0};
+    double jd, xx[6] = {0};
     int ret, flag = SEFLG_SWIEPH;
     static char *kwlist[] = {"star", "tjdut", "flags", NULL};
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "sd|i", kwlist,
@@ -2610,7 +2610,7 @@ PyDoc_STRVAR(pyswe_houses__doc__,
 
 static PyObject * pyswe_houses FUNCARGS_KEYWDS
 {
-    double jd, lat, lon, cusps[37], ascmc[10];
+    double jd, lat, lon, cusps[37] = {0}, ascmc[10] = {0};
     int ret;
     char hsys = 'P'; /* format "c" fills a char */
     char err[256] = {0};
@@ -2693,7 +2693,7 @@ PyDoc_STRVAR(pyswe_houses_armc__doc__,
 
 static PyObject * pyswe_houses_armc FUNCARGS_KEYWDS
 {
-    double armc, lat, obl, cusps[37], ascmc[10];
+    double armc, lat, obl, cusps[37] = {0}, ascmc[10] = {0};
     int ret;
     char hsys = 'P'; /* format "c" fills a char */
     char err[256] = {0};
@@ -2759,7 +2759,7 @@ PyDoc_STRVAR(pyswe_houses_armc_ex2__doc__,
 
 static PyObject * pyswe_houses_armc_ex2 FUNCARGS_KEYWDS
 {
-    double armc, lat, obl, cusps[37], ascmc[10], cuspspeed[37], ascmcspeed[10];
+    double armc, lat, obl, cusps[37] = {0}, ascmc[10] = {0}, cuspspeed[37] = {0}, ascmcspeed[10] = {0};
     int ret;
     char hsys = 'P'; /* format "c" fills a char */
     char err[256] = {0};
@@ -2839,7 +2839,7 @@ PyDoc_STRVAR(pyswe_houses_ex__doc__,
 
 static PyObject * pyswe_houses_ex FUNCARGS_KEYWDS
 {
-    double jd, lat, lon, cusps[37], ascmc[10];
+    double jd, lat, lon, cusps[37] = {0}, ascmc[10] = {0};
     int ret, flag = 0;
     char hsys = 'P'; /* format "c" fills a char */
     char err[256] = {0};
@@ -2915,7 +2915,7 @@ PyDoc_STRVAR(pyswe_houses_ex2__doc__,
 
 static PyObject * pyswe_houses_ex2 FUNCARGS_KEYWDS
 {
-    double jd, lat, lon, cusps[37], ascmc[10], cuspspeed[37], ascmcspeed[10];
+    double jd, lat, lon, cusps[37] = {0}, ascmc[10] = {0}, cuspspeed[37] = {0}, ascmcspeed[10] = {0};
     int ret, flag = 0;
     char hsys = 'P'; /* format "c" fills a char */
     char err[256] = {0};
@@ -3943,7 +3943,7 @@ PyDoc_STRVAR(pyswe_nod_aps__doc__,
 static PyObject * pyswe_nod_aps FUNCARGS_KEYWDS
 {
     char err[256] = {0};
-    double jd, xasc[6], xdsc[6], xper[6], xaph[6];
+    double jd, xasc[6] = {0}, xdsc[6] = {0}, xper[6] = {0}, xaph[6] = {0};
     int ret, planet, method = SE_NODBIT_MEAN, flags = SEFLG_SWIEPH|SEFLG_SPEED;
     static char *kwlist[] = {"tjdet", "planet", "method", "flags", NULL};
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "di|ii", kwlist,
@@ -4023,7 +4023,7 @@ PyDoc_STRVAR(pyswe_nod_aps_ut__doc__,
 static PyObject * pyswe_nod_aps_ut FUNCARGS_KEYWDS
 {
     char err[256] = {0};
-    double jd, xasc[6], xdsc[6], xper[6], xaph[6];
+    double jd, xasc[6] = {0}, xdsc[6] = {0}, xper[6] = {0}, xaph[6] = {0};
     int ret, planet, method = SE_NODBIT_MEAN, flags = SEFLG_SWIEPH|SEFLG_SPEED;
     static char *kwlist[] = {"tjdut", "planet", "method", "flags", NULL};
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "di|ii", kwlist,
@@ -4127,7 +4127,7 @@ PyDoc_STRVAR(pyswe_pheno__doc__,
 
 static PyObject * pyswe_pheno FUNCARGS_KEYWDS
 {
-    double jd, attr[20];
+    double jd, attr[20] = {0};
     int i, pl, flag = SEFLG_SWIEPH;
     char err[256] = {0};
     static char *kwlist[] = {"tjdet", "planet", "flags", NULL};
@@ -4190,7 +4190,7 @@ PyDoc_STRVAR(pyswe_pheno_ut__doc__,
 
 static PyObject * pyswe_pheno_ut FUNCARGS_KEYWDS
 {
-    double jd, attr[20];
+    double jd, attr[20] = {0};
     int i, pl, flag = SEFLG_SWIEPH;
     char err[256] = {0};
     static char *kwlist[] = {"tjdut", "planet", "flags", NULL};
@@ -4336,7 +4336,7 @@ PyDoc_STRVAR(pyswe_refrac_extended__doc__,
 
 static PyObject * pyswe_refrac_extended FUNCARGS_KEYWDS
 {
-    double alt, geoalt, lapserate, ret, dret[4], press, temp;
+    double alt, geoalt, lapserate, ret, dret[4] = {0}, press, temp;
     int flag;
     static char *kwlist[] = {"alt", "geoalt", "atpress", "attemp", "lapserate",
                              "flag", NULL};
@@ -5602,7 +5602,7 @@ PyDoc_STRVAR(pyswe_utc_to_jd__doc__,
 static PyObject * pyswe_utc_to_jd FUNCARGS_KEYWDS
 {
     int i, y, m, d, h, mi, flg = SE_GREG_CAL;
-    double s, dret[2];
+    double s, dret[2] = {0};
     char err[256] = {0};
     static char *kwlist[] = {"year", "month", "day", "hour", "minutes",
                              "seconds", "cal", NULL};

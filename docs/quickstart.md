@@ -1,7 +1,7 @@
 # Quickstart
 
 ```{note}
-Draft for review, 29 November 2026. Points marked "to be completed" are
+Draft for review, 30 November 2026. Points marked "to be completed" are
 open.
 ```
 

@@ -31,16 +31,20 @@ class TestSweSolEclipse(unittest.TestCase):
         self.assertEqual(len(geopos), 10)
         t1 = (-150.49880855673015, -67.5773228193584,
                 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        # values at a found maximum: they change by up to 1.4e-6 when the
+        # maximum moves by 1e-9 days (differs between machines)
         for i in range(10):
-            self.assertAlmostEqual(geopos[i], t1[i])
+            self.assertAlmostEqual(geopos[i], t1[i], delta=1e-5)
 
         self.assertEqual(len(attr), 20)
         t1 = (0.9828939731601443, 0.9649798403379108, 0.9327524582382855,
                 126.37778182837341, 88.77621975966701, 16.31284763486742,
                 16.367770065114527, 8.537736462515939e-07, 0.9649798403379108,
                 121.0, 60.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        # values at a found maximum: they change by up to 1.4e-6 when the
+        # maximum moves by 1e-9 days (differs between machines)
         for i in range(20):
-            self.assertAlmostEqual(attr[i], t1[i])
+            self.assertAlmostEqual(attr[i], t1[i], delta=1e-5)
 
         rflags, tret, attr = swe.sol_eclipse_when_loc(jd, geopos[:3], flags)
 
@@ -57,8 +61,10 @@ class TestSweSolEclipse(unittest.TestCase):
                 126.37789014549595, 88.77703519944214, 16.313185738745798,
                 16.36810704176782, 2.960022273089473e-05, 0.9649799071248192,
                 121.0, 60.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        # values at a found maximum: they change by up to 1.4e-6 when the
+        # maximum moves by 1e-9 days (differs between machines)
         for i in range(20):
-            self.assertAlmostEqual(attr[i], t1[i])
+            self.assertAlmostEqual(attr[i], t1[i], delta=1e-5)
 
         rflags, attr = swe.sol_eclipse_how(tjdut, geopos[:3], flags)
 
@@ -68,8 +74,10 @@ class TestSweSolEclipse(unittest.TestCase):
                 126.37778182837341, 88.77621975966701, 16.31284763486742,
                 16.367770065114527, 8.537736462515939e-07, 0.9649798403379108,
                 121.0, 60.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        # values at a found maximum: they change by up to 1.4e-6 when the
+        # maximum moves by 1e-9 days (differs between machines)
         for i in range(20):
-            self.assertAlmostEqual(attr[i], t1[i])
+            self.assertAlmostEqual(attr[i], t1[i], delta=1e-5)
 
 if __name__ == '__main__':
     unittest.main()

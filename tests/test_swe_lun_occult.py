@@ -32,16 +32,20 @@ class TestSweLunOccult(unittest.TestCase):
         self.assertEqual(len(geopos), 10)
         t1 = (-132.44828219733583, -3.2243430654727505, 0.0, 0.0, 0.0, 0.0,
                 0.0, 0.0, 0.0, 0.0)
+        # values at a found maximum: they change by up to 5.8e-7 when the
+        # maximum moves by 1e-9 days (differs between machines)
         for i in range(10):
-            self.assertAlmostEqual(geopos[i], t1[i])
+            self.assertAlmostEqual(geopos[i], t1[i], delta=1e-5)
 
         self.assertEqual(len(attr), 20)
         t1 = (86.7602911928246, 172.3817535624277, 29765.45392134111,
                 -3458.988835226528, 336.20448868084856, 76.84496243580249,
                 76.84875298355108, 9.391510108767544e-06, 0.0, 0.0, 0.0,
                 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        # values at a found maximum: they change by up to 3.1e-5 when the
+        # maximum moves by 1e-9 days (differs between machines)
         for i in range(20):
-            self.assertAlmostEqual(attr[i], t1[i])
+            self.assertAlmostEqual(attr[i], t1[i], delta=2e-4)
 
         rflags, tret, attr = swe.lun_occult_when_loc(jd, pl, geopos[:3], flags)
 
@@ -57,8 +61,10 @@ class TestSweLunOccult(unittest.TestCase):
                 336.20292949975664, 76.84479894385983, 76.84858954041344,
                 7.73124918760008e-06, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
                 0.0, 0.0, 0.0, 0.0, 0.0)
+        # values at a found maximum: they change by up to 3.1e-5 when the
+        # maximum moves by 1e-9 days (differs between machines)
         for i in range(20):
-            self.assertAlmostEqual(attr[i], t1[i])
+            self.assertAlmostEqual(attr[i], t1[i], delta=2e-4)
 
 if __name__ == '__main__':
     unittest.main()

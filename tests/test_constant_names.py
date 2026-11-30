@@ -42,7 +42,8 @@ class TestConstantNames(unittest.TestCase):
             os.path.abspath(__file__))), 'libswe', 'swephexp.h')
         if not os.path.exists(h):
             self.skipTest('libswe/swephexp.h not found')
-        src = re.sub(r'/\*.*?\*/', ' ', open(h).read(), flags=re.S)
+        with open(h, encoding='utf-8') as f:
+            src = re.sub(r'/\*.*?\*/', ' ', f.read(), flags=re.S)
         names = re.findall(r'^\s*#\s*define\s+(SE[A-Z0-9_]*)\s+\S', src,
                            flags=re.M)
         self.assertEqual([n for n in names if not hasattr(swe, n)], [])

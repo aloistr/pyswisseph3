@@ -41,6 +41,47 @@ midheaven = ascmc[swe.SE_MC]
 Every function is described in its docstring, e.g. `help(swe.calc_ut)`,
 and in the [API reference](api.md).
 
+## A complete example: a natal chart
+
+The program `examples/chart_example.py` computes a natal chart: the
+positions of the Sun, Moon, planets, mean lunar node and Chiron, the
+Placidus houses and the aspects between the bodies. Date and time are
+given in UTC (Universal Time), the place by its geographic coordinates in
+degrees and minutes:
+
+```
+python3 chart_example.py 1997-09-30 14:00 47n20 8e35 "Zollikon, Switzerland"
+```
+
+All arguments are optional, but they must be given in this order; a
+missing one takes the value of the built-in example. `-h` lists them:
+
+```
+python3 chart_example.py -h
+```
+
+Without arguments it computes the Swiss Ephemeris birth chart, the moment
+the first CDROM of the Swiss Ephemeris was burnt for a licensed customer
+(<https://www.astro.com/swisseph/swephchart_e.htm>). The output begins
+with:
+
+```
+Swiss Ephemeris birth chart
+Birth: 1997-09-30 14:00:00 UTC  JD(UT) = 2450722.083333
+Place: Zollikon, Switzerland, 47n20 8e35
+
+Planets:
+  Sun           7°26'31" Lib
+  Moon         25°18'38" Vir
+  ...
+```
+
+The program:
+
+```{literalinclude} ../examples/chart_example.py
+:language: python
+```
+
 ## Ephemeris files
 
 The ephemeris data of the planets and the Moon for the years 1200 to 2400

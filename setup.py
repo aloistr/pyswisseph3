@@ -13,8 +13,6 @@
 # Based on pyswisseph by Stanislas Marquis,
 # https://github.com/astrorigin/pyswisseph
 # Copyright (c) 2007-2023 Stanislas Marquis
-# Includes changes from pysweph by sailorfe, https://github.com/sailorfe/pysweph
-# Copyright (c) 2025-2026 sailorfe
 
 # Build of the extension module "swisseph". The metadata is in pyproject.toml.
 # The SE3 C library is compiled into the module from the sources in libswe/
@@ -59,7 +57,7 @@ swe_depends = [
 
 # Compiler flags per platform
 cflags = []
-if sys.platform in ['win32', 'win_amd64']:  # Windows
+if sys.platform == 'win32':  # Windows, 32 and 64 bit
     cflags.append('-D_CRT_SECURE_NO_WARNINGS')
 elif sys.platform == 'darwin':  # macOS
     cflags.append('-Wno-error=unused-command-line-argument-hard-error-in-future')

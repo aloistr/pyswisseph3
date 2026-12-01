@@ -3,7 +3,7 @@
 Python extension to Swiss Ephemeris 3, maintained by Astrodienst AG.
 
 ```{note}
-Draft of the documentation, 30 November 2026. pyswisseph3 is not
+Draft of the documentation, 1 December 2026. pyswisseph3 is not
 released yet; this is version 0.1.0.
 ```
 

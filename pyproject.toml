@@ -1,21 +1,22 @@
+# Package metadata of pyswisseph3 (Astrodienst AG). setup.py builds the
+# extension module and takes the version from PYSWE3_RELEASE in pyswisseph3.c.
+
 [build-system]
 requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "pyswisseph3"
-dynamic = ["version"]  # from PYSWE3_RELEASE in pyswisseph3.c, see setup.py
 description = "Official Python wrapper for Swiss Ephemeris 3, maintained by Astrodienst"
+dynamic = ["version"]
 readme = "README.md"
-requires-python = ">=3.8"
 license = { file = "LICENSE" }
-authors = [
-    {name = "Astrodienst AG"},
-]
-maintainers = [
-    {name = "Astrodienst AG"},
-]
-keywords = ["astrology", "ephemeris", "swisseph", "astronomy"]
+requires-python = ">=3.8"
+authors = [{ name = "Astrodienst AG" }]
+maintainers = [{ name = "Astrodienst AG" }]
+keywords = ["Swiss Ephemeris", "swisseph", "ephemeris", "astronomy", "astrology"]
+# the classifiers of pyswisseph (Stanislas Marquis), with the Python versions
+# tested: 3.8 to 3.13 on Linux, 3.14 on macOS and Windows
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -28,6 +29,7 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Religion",
     "Topic :: Scientific/Engineering :: Astronomy",
     "Topic :: Software Development :: Libraries :: Python Modules",
@@ -41,4 +43,5 @@ Issues = "https://github.com/aloistr/pyswisseph3/issues"
 "Swiss Ephemeris" = "https://www.astro.com/swisseph/"
 
 [tool.setuptools]
+# no Python package: the distribution holds only the extension module swisseph
 packages = []

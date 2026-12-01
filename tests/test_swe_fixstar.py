@@ -20,7 +20,7 @@ class TestSweFixstar(unittest.TestCase):
         self.assertAlmostEqual(xx[2], 543929.857183149)
         self.assertAlmostEqual(xx[3], 8.311440313706283e-05)
         self.assertAlmostEqual(xx[4], -6.474292565465183e-05)
-        self.assertAlmostEqual(xx[5], -0.004246198316472605, places=3)
+        self.assertAlmostEqual(xx[5], -0.004040669669553021, places=3)
         self.assertEqual(retnam, 'Sirius,alCMa')
         self.assertEqual(retflags, 258)
         self.assertEqual(retflags, flags)

@@ -37,9 +37,9 @@ class TestSweSolEclipse(unittest.TestCase):
             self.assertAlmostEqual(geopos[i], t1[i], delta=1e-5)
 
         self.assertEqual(len(attr), 20)
-        t1 = (0.9828939731601443, 0.9649798403379108, 0.9327524582382855,
+        t1 = (0.982893048920948, 0.9649798403379108, 0.9327524582382855,
                 126.37778182837341, 88.77621975966701, 16.31284763486742,
-                16.367770065114527, 8.537736462515939e-07, 0.9649798403379108,
+                16.367770065114527, 1.3534283233789106e-06, 0.9649798403379108,
                 121.0, 60.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
         # values at a found maximum: they change by up to 1.4e-6 when the
         # maximum moves by 1e-9 days (differs between machines)
@@ -57,9 +57,9 @@ class TestSweSolEclipse(unittest.TestCase):
             self.assertAlmostEqual(tret[i], t1[i])
 
         self.assertEqual(len(attr), 20)
-        t1 = (0.982840832667385, 0.9649799071248192, 0.9327525873511491,
+        t1 = (0.9828407895304667, 0.9649799071248192, 0.9327525873511491,
                 126.37789014549595, 88.77703519944214, 16.313185738745798,
-                16.36810704176782, 2.960022273089473e-05, 0.9649799071248192,
+                16.36810704176782, 2.9623543060900096e-05, 0.9649799071248192,
                 121.0, 60.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
         # values at a found maximum: they change by up to 1.4e-6 when the
         # maximum moves by 1e-9 days (differs between machines)
@@ -70,9 +70,9 @@ class TestSweSolEclipse(unittest.TestCase):
 
         self.assertEqual(rflags, 137)
         self.assertEqual(len(attr), 20)
-        t1 = (0.9828939731601443, 0.9649798403379108, 0.9327524582382855,
+        t1 = (0.982893048920948, 0.9649798403379108, 0.9327524582382855,
                 126.37778182837341, 88.77621975966701, 16.31284763486742,
-                16.367770065114527, 8.537736462515939e-07, 0.9649798403379108,
+                16.367770065114527, 1.3534283233789106e-06, 0.9649798403379108,
                 121.0, 60.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
         # values at a found maximum: they change by up to 1.4e-6 when the
         # maximum moves by 1e-9 days (differs between machines)

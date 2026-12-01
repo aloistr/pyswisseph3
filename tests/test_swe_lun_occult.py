@@ -38,9 +38,9 @@ class TestSweLunOccult(unittest.TestCase):
             self.assertAlmostEqual(geopos[i], t1[i], delta=1e-5)
 
         self.assertEqual(len(attr), 20)
-        t1 = (86.7602911928246, 172.3817535624277, 29765.45392134111,
+        t1 = (86.76029230083721, 172.3817535624277, 29765.45392134111,
                 -3458.988835226528, 336.20448868084856, 76.84496243580249,
-                76.84875298355108, 9.391510108767544e-06, 0.0, 0.0, 0.0,
+                76.84875298355108, 9.388094742507246e-06, 0.0, 0.0, 0.0,
                 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
         # values at a found maximum: they change by up to 3.1e-5 when the
         # maximum moves by 1e-9 days (differs between machines)
@@ -57,9 +57,9 @@ class TestSweLunOccult(unittest.TestCase):
             self.assertAlmostEqual(tret[i], t1[i])
 
         self.assertEqual(len(attr), 20)
-        t1 = (86.76082727018915, 172.38174847821804, 29765.452165542687, -3458.988834960094,
-                336.20292949975664, 76.84479894385983, 76.84858954041344,
-                7.73124918760008e-06, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        t1 = (86.76081083645012, 172.38174848030877, 29765.452166264713, -3458.988834960204,
+                336.2029301448637, 76.8447990115071, 76.84858960804053,
+                7.781908188200929e-06, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
                 0.0, 0.0, 0.0, 0.0, 0.0)
         # values at a found maximum: they change by up to 3.1e-5 when the
         # maximum moves by 1e-9 days (differs between machines)

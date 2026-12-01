@@ -1,7 +1,7 @@
 # Quickstart
 
 ```{note}
-Draft for review, 30 November 2026. Points marked "to be completed" are
+Draft for review, 1 December 2026. Points marked "to be completed" are
 open.
 ```
 
@@ -101,6 +101,11 @@ Several directories can be given, separated by `:` (Linux, macOS) or `;`
 (Windows). Asteroid files are looked for in the subdirectories `ast0`,
 `ast1`, ... of the ephemeris directory. If the environment variable
 `SE_EPHE_PATH` is set, it is used instead of the path given.
+
+Without `set_ephe_path()`, or with `set_ephe_path(None)`, the files are
+looked for in the path built into the library: the current directory,
+`/home/ephe` and the subdirectory `ephe` (Linux, macOS), or `\sweph\ephe`
+on the current drive (Windows).
 
 Download location of the SE3 ephemeris files: to be completed.
 

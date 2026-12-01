@@ -83,11 +83,14 @@ The program:
 
 ## Ephemeris files
 
-The ephemeris data of the planets and the Moon for the years 1200 to 2400
-is compiled into the library: for this period no files are needed.
-Files are needed for other years (e.g. `sepl_06.se3` for the 11th
-century), for asteroids, for fixed stars (`sefstars.txt`) and for the JPL
-ephemeris. Without them, the functions raise `swisseph.Error`, e.g.
+The ephemeris data of the planets, the Moon and the asteroids Ceres,
+Pallas, Juno, Vesta, Chiron and Pholus for the years 1200 to 2400 is
+compiled into the library: for this period no files are needed. Other
+years need ephemeris files of 600 years each, e.g. `sepl_06.se3` for 600 CE
+to 1199 CE (table of all files in the Swiss Ephemeris 3 documentation:
+<https://www.astro.com/swisseph/doc/swisseph3.htm#the-swiss-ephemeris-compression-of-jpl-de441>).
+Files are also needed for other asteroids, for fixed stars
+(`sefstars.txt`) and for the JPL ephemeris. Without them, the functions raise `swisseph.Error`, e.g.
 "SwissEph file 'sepl_06.se3' not found".
 
 Tell Swiss Ephemeris where the files are, before any other calculation:

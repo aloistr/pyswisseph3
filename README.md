@@ -37,4 +37,4 @@ pyswisseph3 will be released under the same dual license as Swiss Ephemeris: the
 
 ## Credits
 
-Based on pyswisseph by Stanislas Marquis, https://github.com/astrorigin/pyswisseph
+Based on pyswisseph version 2.10.03.2 by Stanislas Marquis, https://github.com/astrorigin/pyswisseph

@@ -1,8 +1,7 @@
 # Quickstart
 
 ```{note}
-Draft for review, 1 December 2026. Points marked "to be completed" are
-open.
+Draft, 1 December 2026.
 ```
 
 ## Installation
@@ -97,17 +96,38 @@ Tell Swiss Ephemeris where the files are, before any other calculation:
 swe.set_ephe_path('/path/to/ephe')
 ```
 
-Several directories can be given, separated by `:` (Linux, macOS) or `;`
-(Windows). Asteroid files are looked for in the subdirectories `ast0`,
-`ast1`, ... of the ephemeris directory. If the environment variable
-`SE_EPHE_PATH` is set, it is used instead of the path given.
+Several directories can be given, separated by `:` or `;` (Linux, macOS)
+or by `;` (Windows). Asteroid files are looked for first in the subdirectories
+`ast0`, `ast1`, ... of these directories (asteroids 0 to 999 in `ast0`,
+1000 to 1999 in `ast1`, etc.), then in the directories themselves. If the
+environment variable `SE_EPHE_PATH` is set, it is used instead of the path
+given.
 
 Without `set_ephe_path()`, or with `set_ephe_path(None)`, the files are
 looked for in the path built into the library: the current directory,
 `/home/ephe` and the subdirectory `ephe` (Linux, macOS), or `\sweph\ephe`
 on the current drive (Windows).
 
-Download location of the SE3 ephemeris files: to be completed.
+Where to get the files:
+
+- The 51 files of Swiss Ephemeris 3 for the planets, the Moon and the main
+  asteroids (`sepl_*.se3` and `seplm*.se3`, 13000 BCE to 17000 CE): in the
+  folder `ephe` of the Swiss Ephemeris 3 repository,
+  <https://github.com/aloistr/swisseph3/tree/main/ephe>, or on
+  <https://ephe.scryr.io/ephe/>, a web space provided by Phillip McCabe.
+  They go directly into a directory of the ephemeris path.
+- Asteroid files (`*.se1`, the same as for Swiss Ephemeris 2): on
+  <https://ephe.scryr.io/ephe/>.
+- JPL files: `de441.eph` directly from JPL,
+  <https://ssd.jpl.nasa.gov/ftp/eph/planets/Linux/de441/linux_m13000p17000.441>,
+  renamed to `de441.eph` after the download; other JPL files on
+  <https://ephe.scryr.io/jpl/>.
+- All of these files are also in the public Dropbox area of Alois Treindl
+  (folders `ephe`, `all_ast` and `jpl binary files`):
+  <https://www.dropbox.com/scl/fo/y3naz62gy6f6qfrhquu7u/h?rlkey=ejltdhb262zglm7eo6yfj2940&dl=0>
+
+Details, e.g. checksums and further JPL files, are in the README of Swiss
+Ephemeris 3: <https://github.com/aloistr/swisseph3#download-location-of-files>
 
 ## Warnings and errors
 
@@ -130,10 +150,19 @@ print(res.serr)                          # within polar circle, switched to Porp
   pyswisseph returned 12 values with house 1 in `cusps[0]`.
 - **Within the polar circle**, the house functions return Porphyry houses
   with a warning in `serr`; pyswisseph raised `swisseph.Error`.
-- **Warnings** are in the attribute `serr`. pysweph returned them as an
-  additional tuple element of `calc`, `calc_ut`, `calc_pctr` and
-  `deltat_ex`; in pyswisseph3 `xx, retflags = swe.calc_ut(...)` works as
-  in pyswisseph.
+- **Warnings** are in the attribute `serr` of the result. pysweph returned
+  them as an additional tuple element of `calc`, `calc_ut`, `calc_pctr` and
+  `deltat_ex`; in pyswisseph3 `xx, retflags = swe.calc_ut(...)` works as in
+  pyswisseph. To get the warning, keep the result in a variable (see also
+  "Warnings and errors" above):
+
+  ```python
+  res = swe.calc_ut(jd, swe.SE_SUN)
+  xx, retflags = res
+  print(res.serr)                          # "" if there is no warning
+  dt = swe.deltat_ex(jd, swe.SEFLG_SWIEPH)
+  print(dt, dt.serr)                       # a float with the same attribute
+  ```
 - **Constants** have the names of the C library (`SE_SUN`, `SEFLG_SPEED`,
   `SE_GREG_CAL`); the pyswisseph names (`SUN`, `FLG_SPEED`, `GREG_CAL`)
   remain available.
@@ -153,7 +182,10 @@ print(res.serr)                          # within polar circle, switched to Porp
 
 ## Further reading
 
-The Swiss Ephemeris documentation explains the astronomical background,
+The Swiss Ephemeris 3 documentation explains the astronomical background,
 e.g. ayanamshas, house systems and Delta T:
-<https://www.astro.com/swisseph/> (to be completed: link to the SE3
-manual).
+<https://www.astro.com/swisseph/doc/swisseph3.htm>
+
+The programmer's manual describes every function of the C library, which
+pyswisseph3 makes available in Python; the chapters of the API reference
+follow it: <https://www.astro.com/swisseph/doc/swephprg3.htm>

@@ -13,12 +13,22 @@ After the release it is installed with:
 pip install pyswisseph3
 ```
 
-The module is called `swisseph`, as in pyswisseph and pysweph. Uninstall
-those packages first, so that only one `swisseph` module is installed:
+The module is called `swisseph3`. pyswisseph and pysweph install a
+module called `swisseph`, so they can stay installed beside pyswisseph3.
+A program written for them uses pyswisseph3 when its import line
 
+```python
+import swisseph as swe
 ```
-pip uninstall pyswisseph pysweph
+
+is changed to
+
+```python
+import swisseph3 as swe
 ```
+
+The other differences are listed below, in "Differences from pyswisseph
+and pysweph".
 
 The Swiss Ephemeris 3 library is compiled into the module; no separate
 library has to be installed.
@@ -26,7 +36,7 @@ library has to be installed.
 ## A first calculation
 
 ```python
-import swisseph as swe
+import swisseph3 as swe
 
 jd = swe.julday(2026, 11, 29, 12.0)                # Julian day, Universal Time
 xx, retflags = swe.calc_ut(jd, swe.SE_SUN)         # position of the Sun
@@ -90,7 +100,7 @@ years need ephemeris files of 600 years each, e.g. `sepl_06.se3` for 600 CE
 to 1199 CE (table of all files in the Swiss Ephemeris 3 documentation:
 <https://www.astro.com/swisseph/doc/swisseph3.htm#the-swiss-ephemeris-compression-of-jpl-de441>).
 Files are also needed for other asteroids, for fixed stars
-(`sefstars.txt`) and for the JPL ephemeris. Without them, the functions raise `swisseph.Error`, e.g.
+(`sefstars.txt`) and for the JPL ephemeris. Without them, the functions raise `swisseph3.Error`, e.g.
 "SwissEph file 'sepl_06.se3' not found".
 
 Tell Swiss Ephemeris where the files are, before any other calculation:
@@ -134,7 +144,7 @@ Ephemeris 3: <https://github.com/aloistr/swisseph3#download-location-of-files>
 
 ## Warnings and errors
 
-A fatal error raises `swisseph.Error`. Warnings of the C library, e.g.
+A fatal error raises `swisseph3.Error`. Warnings of the C library, e.g.
 about a fallback, are returned in the attribute `serr` of the result,
 which otherwise behaves like a plain tuple or float:
 
@@ -148,6 +158,8 @@ print(res.serr)                          # within polar circle, switched to Porp
 
 ## Differences from pyswisseph and pysweph
 
+- **Module name**: `import swisseph3 as swe` instead of
+  `import swisseph as swe`. The error class is `swisseph3.Error`.
 - **House cusps** follow the C library: `cusps` has 13 values, `cusps[0]`
   is unused and house n is `cusps[n]` (37 values for Gauquelin sectors).
   pyswisseph returned 12 values with house 1 in `cusps[0]`.

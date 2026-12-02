@@ -34,7 +34,7 @@ the compiled-in data or a file in EPHE_PATH was used.
 """
 import argparse
 import os
-import swisseph as swe
+import swisseph3 as swe
 
 EPHE_PATH = "/usr/share/sweph/ephe"   # adjust; directory with sepl_*.se3 etc.
 

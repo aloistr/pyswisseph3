@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 from platform import system
-import swisseph as swe
+import swisseph3 as swe
 import unittest
 
 class TestSweGetLibraryPath(unittest.TestCase):
@@ -14,7 +14,7 @@ class TestSweGetLibraryPath(unittest.TestCase):
     def test_01(self):
         path = swe.get_library_path()
         if system() != 'Windows':
-            self.assertIn('swisseph', path)
+            self.assertIn('swisseph3', path)
         else:
             self.assertNotEqual(path, '')
 

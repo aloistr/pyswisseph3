@@ -14,7 +14,7 @@
 # https://github.com/astrorigin/pyswisseph
 # Copyright (c) 2007-2023 Stanislas Marquis
 
-# Build of the extension module "swisseph". The metadata is in pyproject.toml.
+# Build of the extension module "swisseph3". The metadata is in pyproject.toml.
 # The SE3 C library is compiled into the module from the sources in libswe/
 # (the SE3 repository); a system libswe of Swiss Ephemeris 2.x is never used.
 
@@ -23,7 +23,7 @@ import sys
 from setuptools import setup, Extension
 
 # The package version is defined once, in pyswisseph3.c (PYSWE3_RELEASE),
-# so that it always equals swisseph.__release__
+# so that it always equals swisseph3.__release__
 with open('pyswisseph3.c') as f:
     version = re.search(r'#define PYSWE3_RELEASE\s+"([^"]+)"', f.read()).group(1)
 
@@ -63,7 +63,7 @@ elif sys.platform == 'darwin':  # macOS
     cflags.append('-Wno-error=unused-command-line-argument-hard-error-in-future')
 
 swemodule = Extension(
-    'swisseph',
+    'swisseph3',
     sources=['pyswisseph3.c'] + swe_sources,
     depends=swe_depends,
     include_dirs=['libswe'],

@@ -6,14 +6,14 @@ import os
 import re
 import sys
 
-# the module swisseph built in place in the repository root
+# the module swisseph3 built in place in the repository root
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import swisseph
+import swisseph3
 
 project = 'pyswisseph3'
 author = 'Astrodienst AG'
 copyright = '2026, Astrodienst AG'
-release = swisseph.__release__
+release = swisseph3.__release__
 version = release
 
 # Docstrings are formatted by sphinx.ext.napoleon (sections Args, Returns,

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
-import swisseph as swe
+import swisseph3 as swe
 import unittest
 
 # Within the polar circle the library returns ERR but fills Porphyry cusps;
 # pyswisseph3 returns them with the reason in the attribute serr (pyswisseph
-# raised swisseph.Error). Sunshine houses with an invalid Sun declination
-# still raise swisseph.Error (the library sets all values to 0).
+# raised swisseph3.Error). Sunshine houses with an invalid Sun declination
+# still raise swisseph3.Error (the library sets all values to 0).
 JD, LAT, LON = 2461000.5, 70.0, 20.0
 
 class TestHousesPolar(unittest.TestCase):

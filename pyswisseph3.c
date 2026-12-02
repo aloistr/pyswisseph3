@@ -20,9 +20,9 @@
  *  Stanislas Marquis keeps the copyright on his work.
  */
 /* Version of pyswisseph3, defined only here: setup.py reads PYSWE3_RELEASE
- * as the package version. In Python: swisseph.__release__ = PYSWE3_RELEASE,
- * swisseph.__version__ = PYSWE3_DATE (yyyymmdd, as in pyswisseph). The
- * version of the Swiss Ephemeris library is swisseph.version.
+ * as the package version. In Python: swisseph3.__release__ = PYSWE3_RELEASE,
+ * swisseph3.__version__ = PYSWE3_DATE (yyyymmdd, as in pyswisseph). The
+ * version of the Swiss Ephemeris library is swisseph3.version.
  * Numbering 0.x until the first release (Alois, 2026-11-29). */
 #define PYSWE3_RELEASE          "0.1.0"
 #define PYSWE3_DATE             20261129
@@ -44,7 +44,7 @@
 #define PyModule_AddFloatConstant(m, nam, d) \
         PyModule_AddObject(m, nam, Py_BuildValue("d", d))
 /* Add a constant under its pyswisseph name and under its C name, e.g.
- * PYSWE_INT(m, "SUN", SE_SUN) adds swisseph.SUN and swisseph.SE_SUN.
+ * PYSWE_INT(m, "SUN", SE_SUN) adds swisseph3.SUN and swisseph3.SE_SUN.
  * The pyswisseph names are kept for compatibility; documentation uses the
  * C names, as in the Swiss Ephemeris manual.
  */
@@ -135,14 +135,14 @@ int py_obj2plstar(PyObject* body, int* pl, char** star)
     return 0;
 }
 
-/* swisseph.Error (module exception type) */
+/* swisseph3.Error (module exception type) */
 static PyObject * pyswe_Error;
 
 /* Result types (pyswisseph3)
  * A function that has serr in the C API returns a tuple or a float as in
  * pyswisseph, so existing code unpacks it the same way, plus an attribute
  * serr with the warning text of the C function ("" if none).
- * swisseph.Result is a subclass of tuple, swisseph.FloatResult a subclass
+ * swisseph3.Result is a subclass of tuple, swisseph3.FloatResult a subclass
  * of float; both print like their base type.
  */
 static PyObject * pyswe_Result;      /* subclass of tuple */
@@ -153,7 +153,7 @@ static PyObject * pyswe_make_result_type(const char *name, PyObject *base,
     const char *doc)
 {
     PyObject *dict, *type;
-    dict = Py_BuildValue("{s:s,s:s}", "__module__", "swisseph", "__doc__", doc);
+    dict = Py_BuildValue("{s:s,s:s}", "__module__", "swisseph3", "__doc__", doc);
     if (dict == NULL)
         return NULL;
     type = PyObject_CallFunction((PyObject *) &PyType_Type, "s(O)O",
@@ -163,8 +163,8 @@ static PyObject * pyswe_make_result_type(const char *name, PyObject *base,
 }
 
 /* Wrap a value made by Py_BuildValue (reference stolen) as a result with
- * the attribute serr: a tuple becomes a swisseph.Result, a float a
- * swisseph.FloatResult.
+ * the attribute serr: a tuple becomes a swisseph3.Result, a float a
+ * swisseph3.FloatResult.
  */
 static PyObject * pyswe_result(PyObject *val, const char *serr)
 {
@@ -176,7 +176,7 @@ static PyObject * pyswe_result(PyObject *val, const char *serr)
     else if (PyFloat_Check(val))
         res = PyObject_CallFunctionObjArgs(pyswe_FloatResult, val, NULL);
     else {
-        PyErr_SetString(PyExc_SystemError, "swisseph: unexpected result type");
+        PyErr_SetString(PyExc_SystemError, "swisseph3: unexpected result type");
         res = NULL;
     }
     Py_DECREF(val);
@@ -198,7 +198,7 @@ static PyObject * pyswe_result(PyObject *val, const char *serr)
  * returns ERR but fills Porphyry cusps; the wrappers return them, with the
  * reason in serr. Only for an invalid Sun declination (Sunshine houses from
  * armc) the library sets all values to 0; then the wrappers raise
- * swisseph.Error. This tells the two cases apart.
+ * swisseph3.Error. This tells the two cases apart.
  */
 static int pyswe_cusps_are_zero(const double *cusps)
 {
@@ -237,7 +237,7 @@ static PyObject * pyswe_dtuple(const double *v, int n)
     return t;
 }
 
-/* swisseph.azalt */
+/* swisseph3.azalt */
 PyDoc_STRVAR(pyswe_azalt__doc__,
 "azalt($module, /, tjdut, flag, geopos, atpress, attemp, xin)\n"
 "--\n"
@@ -294,17 +294,17 @@ static PyObject * pyswe_azalt FUNCARGS_KEYWDS
     i = py_seq2d(pygeo, 3, geo, err);
     if (i > 0)
         return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                           "swisseph.azalt: geopos: %s", err);
+                                           "swisseph3.azalt: geopos: %s", err);
     /* extract xin */
     i = py_seq2d(pyxin, 3, xin, err);
     if (i > 0)
         return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                           "swisseph.azalt: xin: %s", err);
+                                           "swisseph3.azalt: xin: %s", err);
     swe_azalt(jd, flag, geo, press, temp, xin, xaz);
     return Py_BuildValue("ddd", xaz[0], xaz[1], xaz[2]);
 }
 
-/* swisseph.azalt_rev */
+/* swisseph3.azalt_rev */
 PyDoc_STRVAR(pyswe_azalt_rev__doc__,
 "azalt_rev($module, /, tjdut, flag, geopos, azimuth, true_altitude)\n"
 "--\n"
@@ -353,12 +353,12 @@ static PyObject * pyswe_azalt_rev FUNCARGS_KEYWDS
     i = py_seq2d(pygeo, 3, geo, err);
     if (i > 0)
         return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                        "swisseph.azalt_rev: geopos: %s", err);
+                                        "swisseph3.azalt_rev: geopos: %s", err);
     swe_azalt_rev(jd, flag, geo, xin, xout);
     return Py_BuildValue("dd", xout[0], xout[1]);
 }
 
-/* swisseph.calc */
+/* swisseph3.calc */
 PyDoc_STRVAR(pyswe_calc__doc__,
 "calc($module, /, tjdet, planet, flags=258)\n"
 "--\n"
@@ -378,12 +378,12 @@ PyDoc_STRVAR(pyswe_calc__doc__,
 "        SEFLG_SIDEREAL. Default: SEFLG_SWIEPH | SEFLG_SPEED (258).\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (xx, retflags), as for calc_ut().\n"
+"    swisseph3.Result: the tuple (xx, retflags), as for calc_ut().\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: on a fatal error, e.g. an illegal body number, a date\n"
+"    swisseph3.Error: on a fatal error, e.g. an illegal body number, a date\n"
 "        beyond the limits of the ephemeris, or a missing or damaged\n"
 "        ephemeris file.");
 
@@ -398,11 +398,11 @@ static PyObject * pyswe_calc FUNCARGS_KEYWDS
         return NULL;
     ret = swe_calc(jd, pl, flag, xx, err);
     if (ret < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.calc: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.calc: %s", err);
     return pyswe_result(Py_BuildValue("(dddddd)i", xx[0],xx[1],xx[2],xx[3],xx[4],xx[5], ret), err);
 }
 
-/* swisseph.calc_pctr */
+/* swisseph3.calc_pctr */
 PyDoc_STRVAR(pyswe_calc_pctr__doc__,
 "calc_pctr($module, /, tjdet, planet, center, flags=258)\n"
 "--\n"
@@ -422,12 +422,12 @@ PyDoc_STRVAR(pyswe_calc_pctr__doc__,
 "        Default: SEFLG_SWIEPH | SEFLG_SPEED (258).\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (xx, retflags), as for calc_ut().\n"
+"    swisseph3.Result: the tuple (xx, retflags), as for calc_ut().\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: on a fatal error, e.g. an illegal body number, a date\n"
+"    swisseph3.Error: on a fatal error, e.g. an illegal body number, a date\n"
 "        beyond the limits of the ephemeris, or a missing ephemeris file.\n"
 "\n"
 "Example:\n"
@@ -444,11 +444,11 @@ static PyObject * pyswe_calc_pctr FUNCARGS_KEYWDS
         return NULL;
     ret = swe_calc_pctr(jd, pl, plctr, flag, xx, err);
     if (ret < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.calc_pctr: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.calc_pctr: %s", err);
     return pyswe_result(Py_BuildValue("(dddddd)i",xx[0],xx[1],xx[2],xx[3],xx[4],xx[5],ret), err);
 }
 
-/* swisseph.calc_ut */
+/* swisseph3.calc_ut */
 PyDoc_STRVAR(pyswe_calc_ut__doc__,
 "calc_ut($module, /, tjdut, planet, flags=258)\n"
 "--\n"
@@ -469,7 +469,7 @@ PyDoc_STRVAR(pyswe_calc_ut__doc__,
 "        SEFLG_SIDEREAL. Default: SEFLG_SWIEPH | SEFLG_SPEED (258).\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (xx, retflags)\n"
+"    swisseph3.Result: the tuple (xx, retflags)\n"
 "\n"
 "    - xx (tuple of 6 float): longitude, latitude, distance in AU, speed in\n"
 "      longitude (deg/day), speed in latitude (deg/day), speed in distance\n"
@@ -484,7 +484,7 @@ PyDoc_STRVAR(pyswe_calc_ut__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: on a fatal error, e.g. an illegal body number, a date\n"
+"    swisseph3.Error: on a fatal error, e.g. an illegal body number, a date\n"
 "        beyond the limits of the ephemeris, or a missing or damaged\n"
 "        ephemeris file.\n"
 "\n"
@@ -503,11 +503,11 @@ static PyObject * pyswe_calc_ut FUNCARGS_KEYWDS
         return NULL;
     ret = swe_calc_ut(jd, pl, flag, xx, err);
     if (ret < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.calc_ut: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.calc_ut: %s", err);
     return pyswe_result(Py_BuildValue("(dddddd)i", xx[0],xx[1],xx[2],xx[3],xx[4],xx[5], ret), err);
 }
 
-/* swisseph.close */
+/* swisseph3.close */
 PyDoc_STRVAR(pyswe_close__doc__,
 "close($module, /)\n"
 "--\n"
@@ -527,7 +527,7 @@ static PyObject * pyswe_close FUNCARGS_SELF
     Py_RETURN_NONE;
 }
 
-/* swisseph.cotrans */
+/* swisseph3.cotrans */
 PyDoc_STRVAR(pyswe_cotrans__doc__,
 "cotrans($module, /, coord, eps)\n"
 "--\n"
@@ -571,12 +571,12 @@ static PyObject * pyswe_cotrans FUNCARGS_KEYWDS
     i = py_seq2d(o, 3, xpo, err);
     if (i > 0)
         return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                           "swisseph.cotrans: coord: %s", err);
+                                           "swisseph3.cotrans: coord: %s", err);
     swe_cotrans(xpo, xpn, eps);
     return Py_BuildValue("ddd", xpn[0], xpn[1], xpn[2]);
 }
 
-/* swisseph.cotrans_sp */
+/* swisseph3.cotrans_sp */
 PyDoc_STRVAR(pyswe_cotrans_sp__doc__,
 "cotrans_sp($module, /, coord, eps)\n"
 "--\n"
@@ -618,12 +618,12 @@ static PyObject * pyswe_cotrans_sp FUNCARGS_KEYWDS
     i = py_seq2d(o, 6, xpo, err);
     if (i > 0)
         return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                        "swisseph.cotrans_sp: coord: %s", err);
+                                        "swisseph3.cotrans_sp: coord: %s", err);
     swe_cotrans_sp(xpo, xpn, eps);
     return Py_BuildValue("dddddd", xpn[0],xpn[1],xpn[2],xpn[3],xpn[4],xpn[5]);
 }
 
-/* swisseph.cs2degstr */
+/* swisseph3.cs2degstr */
 PyDoc_STRVAR(pyswe_cs2degstr__doc__,
 "cs2degstr($module, /, cs)\n"
 "--\n"
@@ -663,7 +663,7 @@ static PyObject * pyswe_cs2degstr FUNCARGS_KEYWDS
     return Py_BuildValue("s", ret);
 }
 
-/* swisseph.cs2lonlatstr */
+/* swisseph3.cs2lonlatstr */
 PyDoc_STRVAR(pyswe_cs2lonlatstr__doc__,
 "cs2lonlatstr($module, /, cs, plus, minus)\n"
 "--\n"
@@ -706,7 +706,7 @@ static PyObject * pyswe_cs2lonlatstr FUNCARGS_KEYWDS
     return Py_BuildValue("s", ret);
 }
 
-/* swisseph.cs2timestr */
+/* swisseph3.cs2timestr */
 PyDoc_STRVAR(pyswe_cs2timestr__doc__,
 "cs2timestr($module, /, cs, sep, suppresszero=False)\n"
 "--\n"
@@ -746,7 +746,7 @@ static PyObject * pyswe_cs2timestr FUNCARGS_KEYWDS
     return Py_BuildValue("s", ret);
 }
 
-/* swisseph.csnorm */
+/* swisseph3.csnorm */
 PyDoc_STRVAR(pyswe_csnorm__doc__,
 "csnorm($module, /, cs)\n"
 "--\n"
@@ -777,7 +777,7 @@ static PyObject * pyswe_csnorm FUNCARGS_KEYWDS
     return Py_BuildValue("i", swe_csnorm(cs));
 }
 
-/* swisseph.csroundsec */
+/* swisseph3.csroundsec */
 PyDoc_STRVAR(pyswe_csroundsec__doc__,
 "csroundsec($module, /, cs)\n"
 "--\n"
@@ -811,7 +811,7 @@ static PyObject * pyswe_csroundsec FUNCARGS_KEYWDS
     return Py_BuildValue("i", swe_csroundsec(cs));
 }
 
-/* swisseph.d2l */
+/* swisseph3.d2l */
 PyDoc_STRVAR(pyswe_d2l__doc__,
 "d2l($module, /, d)\n"
 "--\n"
@@ -844,7 +844,7 @@ static PyObject * pyswe_d2l FUNCARGS_KEYWDS
     return Py_BuildValue("l", (long) swe_d2l(d));
 }
 
-/* swisseph.date_conversion */
+/* swisseph3.date_conversion */
 PyDoc_STRVAR(pyswe_date_conversion__doc__,
 "date_conversion($module, /, year, month, day, hour=12.0, cal=b'g')\n"
 "--\n"
@@ -894,7 +894,7 @@ static PyObject * pyswe_date_conversion FUNCARGS_KEYWDS
                                      &year, &month, &day, &hour, &cal))
         return NULL;
     if (cal != 'g' && cal != 'j')
-        return PyErr_Format(PyExc_ValueError, "swisseph.date_conversion:"
+        return PyErr_Format(PyExc_ValueError, "swisseph3.date_conversion:"
                             " invalid calendar b'%c', must be b'g' or b'j'",
                             cal);
     ret = swe_date_conversion(year, month, day, hour, cal, &jd);
@@ -910,7 +910,7 @@ static PyObject * pyswe_date_conversion FUNCARGS_KEYWDS
                          y, m, d, h);
 }
 
-/* swisseph.day_of_week */
+/* swisseph3.day_of_week */
 PyDoc_STRVAR(pyswe_day_of_week__doc__,
 "day_of_week($module, /, jd)\n"
 "--\n"
@@ -937,7 +937,7 @@ static PyObject * pyswe_day_of_week FUNCARGS_KEYWDS
     return Py_BuildValue("i", swe_day_of_week(jd));
 }
 
-/* swisseph.deg_midp */
+/* swisseph3.deg_midp */
 PyDoc_STRVAR(pyswe_deg_midp__doc__,
 "deg_midp($module, /, x1, x2)\n"
 "--\n"
@@ -968,7 +968,7 @@ static PyObject * pyswe_deg_midp FUNCARGS_KEYWDS
     return Py_BuildValue("d", swe_deg_midp(x1, x2));
 }
 
-/* swisseph.degnorm */
+/* swisseph3.degnorm */
 PyDoc_STRVAR(pyswe_degnorm__doc__,
 "degnorm($module, /, x)\n"
 "--\n"
@@ -994,7 +994,7 @@ static PyObject * pyswe_degnorm FUNCARGS_KEYWDS
     return Py_BuildValue("d", swe_degnorm(x));
 }
 
-/* swisseph.deltat */
+/* swisseph3.deltat */
 PyDoc_STRVAR(pyswe_deltat__doc__,
 "deltat($module, /, tjdut)\n"
 "--\n"
@@ -1032,7 +1032,7 @@ static PyObject * pyswe_deltat FUNCARGS_KEYWDS
     return Py_BuildValue("d", swe_deltat(jd));
 }
 
-/* swisseph.deltat_ex */
+/* swisseph3.deltat_ex */
 PyDoc_STRVAR(pyswe_deltat_ex__doc__,
 "deltat_ex($module, /, tjdut, flag)\n"
 "--\n"
@@ -1058,7 +1058,7 @@ PyDoc_STRVAR(pyswe_deltat_ex__doc__,
 "        are ignored, so the flags given to calc() can be passed.\n"
 "\n"
 "Returns:\n"
-"    swisseph.FloatResult: Delta T in days (a float; multiply by 86400 for\n"
+"    swisseph3.FloatResult: Delta T in days (a float; multiply by 86400 for\n"
 "    seconds).\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none.\n"
@@ -1084,7 +1084,7 @@ static PyObject * pyswe_deltat_ex FUNCARGS_KEYWDS
     return pyswe_result(Py_BuildValue("d", ret), err);
 }
 
-/* swisseph.difcs2n */
+/* swisseph3.difcs2n */
 PyDoc_STRVAR(pyswe_difcs2n__doc__,
 "difcs2n($module, /, p1, p2)\n"
 "--\n"
@@ -1115,7 +1115,7 @@ static PyObject * pyswe_difcs2n FUNCARGS_KEYWDS
     return Py_BuildValue("i", swe_difcs2n(p1, p2));
 }
 
-/* swisseph.difcsn */
+/* swisseph3.difcsn */
 PyDoc_STRVAR(pyswe_difcsn__doc__,
 "difcsn($module, /, p1, p2)\n"
 "--\n"
@@ -1146,7 +1146,7 @@ static PyObject * pyswe_difcsn FUNCARGS_KEYWDS
     return Py_BuildValue("i", swe_difcsn(p1, p2));
 }
 
-/* swisseph.difdeg2n */
+/* swisseph3.difdeg2n */
 PyDoc_STRVAR(pyswe_difdeg2n__doc__,
 "difdeg2n($module, /, p1, p2)\n"
 "--\n"
@@ -1174,7 +1174,7 @@ static PyObject * pyswe_difdeg2n FUNCARGS_KEYWDS
     return Py_BuildValue("d", swe_difdeg2n(p1, p2));
 }
 
-/* swisseph.difdegn */
+/* swisseph3.difdegn */
 PyDoc_STRVAR(pyswe_difdegn__doc__,
 "difdegn($module, /, p1, p2)\n"
 "--\n"
@@ -1202,7 +1202,7 @@ static PyObject * pyswe_difdegn FUNCARGS_KEYWDS
     return Py_BuildValue("d", swe_difdegn(p1, p2));
 }
 
-/* swisseph.difrad2n */
+/* swisseph3.difrad2n */
 PyDoc_STRVAR(pyswe_difrad2n__doc__,
 "difrad2n($module, /, p1, p2)\n"
 "--\n"
@@ -1226,7 +1226,7 @@ static PyObject * pyswe_difrad2n FUNCARGS_KEYWDS
     return Py_BuildValue("d", swe_difrad2n(p1, p2));
 }
 
-/* swisseph.fixstar */
+/* swisseph3.fixstar */
 PyDoc_STRVAR(pyswe_fixstar__doc__,
 "fixstar($module, /, star, tjdet, flags=2)\n"
 "--\n"
@@ -1246,12 +1246,12 @@ PyDoc_STRVAR(pyswe_fixstar__doc__,
 "        Default: SEFLG_SWIEPH (2), without speeds.\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (xx, stnam, retflags), as for fixstar2_ut().\n"
+"    swisseph3.Result: the tuple (xx, stnam, retflags), as for fixstar2_ut().\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: if the star or the star file is not found, or on\n"
+"    swisseph3.Error: if the star or the star file is not found, or on\n"
 "        another fatal error.");
 
 static PyObject * pyswe_fixstar FUNCARGS_KEYWDS
@@ -1267,12 +1267,12 @@ static PyObject * pyswe_fixstar FUNCARGS_KEYWDS
     strncpy(st, star, SE_MAX_STNAME*2);
     ret = swe_fixstar(st, jd, flag, xx, err);
     if (ret < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.fixstar: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.fixstar: %s", err);
     return pyswe_result(Py_BuildValue("(dddddd)si",
                          xx[0],xx[1],xx[2],xx[3],xx[4],xx[5],st,ret), err);
 }
 
-/* swisseph.fixstar2 */
+/* swisseph3.fixstar2 */
 PyDoc_STRVAR(pyswe_fixstar2__doc__,
 "fixstar2($module, /, star, tjdet, flags=2)\n"
 "--\n"
@@ -1293,12 +1293,12 @@ PyDoc_STRVAR(pyswe_fixstar2__doc__,
 "        Default: SEFLG_SWIEPH (2), without speeds.\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (xx, stnam, retflags), as for fixstar2_ut().\n"
+"    swisseph3.Result: the tuple (xx, stnam, retflags), as for fixstar2_ut().\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: if the star is not found (also if the star file is\n"
+"    swisseph3.Error: if the star is not found (also if the star file is\n"
 "        missing), or on another fatal error.");
 
 static PyObject * pyswe_fixstar2 FUNCARGS_KEYWDS
@@ -1314,12 +1314,12 @@ static PyObject * pyswe_fixstar2 FUNCARGS_KEYWDS
     strncpy(st, star, SE_MAX_STNAME*2);
     ret = swe_fixstar2(st, jd, flag, xx, err);
     if (ret < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.fixstar2: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.fixstar2: %s", err);
     return pyswe_result(Py_BuildValue("(dddddd)si",
                          xx[0],xx[1],xx[2],xx[3],xx[4],xx[5],st,ret), err);
 }
 
-/* swisseph.fixstar2_mag */
+/* swisseph3.fixstar2_mag */
 PyDoc_STRVAR(pyswe_fixstar2_mag__doc__,
 "fixstar2_mag($module, /, star)\n"
 "--\n"
@@ -1342,7 +1342,7 @@ PyDoc_STRVAR(pyswe_fixstar2_mag__doc__,
 "        e.g. \"1\".\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (mag, stnam)\n"
+"    swisseph3.Result: the tuple (mag, stnam)\n"
 "\n"
 "    - mag (float): the magnitude of the star.\n"
 "    - stnam (str): name of the star found, as \"traditional name,nomenclature\n"
@@ -1352,7 +1352,7 @@ PyDoc_STRVAR(pyswe_fixstar2_mag__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: if the star is not found (also if the star file is\n"
+"    swisseph3.Error: if the star is not found (also if the star file is\n"
 "        missing).\n"
 "\n"
 "Example:\n"
@@ -1372,11 +1372,11 @@ static PyObject * pyswe_fixstar2_mag FUNCARGS_KEYWDS
     strncpy(st, star, SE_MAX_STNAME*2);
     ret = swe_fixstar2_mag(st, &mag, err);
     if (ret < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.fixstar2_mag: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.fixstar2_mag: %s", err);
     return pyswe_result(Py_BuildValue("ds", mag, st), err);
 }
 
-/* swisseph.fixstar2_ut */
+/* swisseph3.fixstar2_ut */
 PyDoc_STRVAR(pyswe_fixstar2_ut__doc__,
 "fixstar2_ut($module, /, star, tjdut, flags=2)\n"
 "--\n"
@@ -1412,7 +1412,7 @@ PyDoc_STRVAR(pyswe_fixstar2_ut__doc__,
 "        Default: SEFLG_SWIEPH (2), without speeds.\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (xx, stnam, retflags)\n"
+"    swisseph3.Result: the tuple (xx, stnam, retflags)\n"
 "\n"
 "    - xx (tuple of 6 float): longitude, latitude, distance in AU, speed in\n"
 "      longitude (deg/day), speed in latitude (deg/day), speed in distance\n"
@@ -1427,7 +1427,7 @@ PyDoc_STRVAR(pyswe_fixstar2_ut__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: if the star is not found (also if the star file is\n"
+"    swisseph3.Error: if the star is not found (also if the star file is\n"
 "        missing), or on another fatal error.\n"
 "\n"
 "Example:\n"
@@ -1448,12 +1448,12 @@ static PyObject * pyswe_fixstar2_ut FUNCARGS_KEYWDS
     strncpy(st, star, SE_MAX_STNAME*2);
     ret = swe_fixstar2_ut(st, jd, flag, xx, err);
     if (ret < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.fixstar2_ut: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.fixstar2_ut: %s", err);
     return pyswe_result(Py_BuildValue("(dddddd)si",
                          xx[0],xx[1],xx[2],xx[3],xx[4],xx[5],st,ret), err);
 }
 
-/* swisseph.fixstar_mag */
+/* swisseph3.fixstar_mag */
 PyDoc_STRVAR(pyswe_fixstar_mag__doc__,
 "fixstar_mag($module, /, star)\n"
 "--\n"
@@ -1470,12 +1470,12 @@ PyDoc_STRVAR(pyswe_fixstar_mag__doc__,
 "        name, e.g. \",alCMa\", or a sequential number, e.g. \"1\".\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (mag, stnam), as for fixstar2_mag().\n"
+"    swisseph3.Result: the tuple (mag, stnam), as for fixstar2_mag().\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: if the star or the star file is not found.\n"
+"    swisseph3.Error: if the star or the star file is not found.\n"
 "\n"
 "Example:\n"
 "    >>> mag, stnam = swe.fixstar_mag(\"sir\")\n"
@@ -1494,11 +1494,11 @@ static PyObject * pyswe_fixstar_mag FUNCARGS_KEYWDS
     strncpy(st, star, SE_MAX_STNAME*2);
     ret = swe_fixstar_mag(st, &mag, err);
     if (ret < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.fixstar_mag: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.fixstar_mag: %s", err);
     return pyswe_result(Py_BuildValue("ds", mag, st), err);
 }
 
-/* swisseph.fixstar_ut */
+/* swisseph3.fixstar_ut */
 PyDoc_STRVAR(pyswe_fixstar_ut__doc__,
 "fixstar_ut($module, /, star, tjdut, flags=2)\n"
 "--\n"
@@ -1528,12 +1528,12 @@ PyDoc_STRVAR(pyswe_fixstar_ut__doc__,
 "        Default: SEFLG_SWIEPH (2), without speeds.\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (xx, stnam, retflags), as for fixstar2_ut().\n"
+"    swisseph3.Result: the tuple (xx, stnam, retflags), as for fixstar2_ut().\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: if the star or the star file is not found, or on\n"
+"    swisseph3.Error: if the star or the star file is not found, or on\n"
 "        another fatal error.\n"
 "\n"
 "Example:\n"
@@ -1554,12 +1554,12 @@ static PyObject * pyswe_fixstar_ut FUNCARGS_KEYWDS
     strncpy(st, star, SE_MAX_STNAME*2);
     ret = swe_fixstar_ut(st, jd, flag, xx, err);
     if (ret < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.fixstar_ut: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.fixstar_ut: %s", err);
     return pyswe_result(Py_BuildValue("(dddddd)si",
                          xx[0],xx[1],xx[2],xx[3],xx[4],xx[5],st,ret), err);
 }
 
-/* swisseph.gauquelin_sector */
+/* swisseph3.gauquelin_sector */
 PyDoc_STRVAR(pyswe_gauquelin_sector__doc__,
 "gauquelin_sector($module, /, tjdut, body, method, geopos, atpress=0.0,\n"
 "                 attemp=0.0, flags=32770)\n"
@@ -1606,12 +1606,12 @@ PyDoc_STRVAR(pyswe_gauquelin_sector__doc__,
 "        SEFLG_SWIEPH | SEFLG_TOPOCTR (32770).\n"
 "\n"
 "Returns:\n"
-"    swisseph.FloatResult: the sector position, from 1.0 to 36.999999.\n"
+"    swisseph3.FloatResult: the sector position, from 1.0 to 36.999999.\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: e.g. for a method outside 0 to 5, a star that is not\n"
+"    swisseph3.Error: e.g. for a method outside 0 to 5, a star that is not\n"
 "        found, or, with methods 2 to 5, a body that does not rise or set\n"
 "        (circumpolar body).\n"
 "    TypeError: if body is not an int or a str, or if geopos is not a\n"
@@ -1636,7 +1636,7 @@ static PyObject * pyswe_gauquelin_sector FUNCARGS_KEYWDS
     i = py_obj2plstar(body, &pl, &star);
     if (i > 0) {
         PyErr_SetString(PyExc_TypeError,
-                        "swisseph.gauquelin_sector: invalid body type");
+                        "swisseph3.gauquelin_sector: invalid body type");
         return NULL;
     }
     if (star) {
@@ -1647,18 +1647,18 @@ static PyObject * pyswe_gauquelin_sector FUNCARGS_KEYWDS
     i = py_seq2d(seq, 3, geopos, err);
     if (i > 0)
         return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                "swisseph.gauquelin_sector: geopos: %s", err);
+                                "swisseph3.gauquelin_sector: geopos: %s", err);
     /* set topo params */
     if (flag & SEFLG_TOPOCTR)
         swe_set_topo(geopos[0], geopos[1], geopos[2]);
     i = swe_gauquelin_sector(jd, pl, st, flag, method,
                              geopos, press, temp, &ret, err);
     if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.gauquelin_sector: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.gauquelin_sector: %s", err);
     return pyswe_result(Py_BuildValue("d", ret), err);
 }
 
-/* swisseph.get_ayanamsa */
+/* swisseph3.get_ayanamsa */
 PyDoc_STRVAR(pyswe_get_ayanamsa__doc__,
 "get_ayanamsa($module, /, tjdet)\n"
 "--\n"
@@ -1684,7 +1684,7 @@ static PyObject * pyswe_get_ayanamsa FUNCARGS_KEYWDS
     return Py_BuildValue("d", swe_get_ayanamsa(jd));
 }
 
-/* swisseph.get_ayanamsa_ex */
+/* swisseph3.get_ayanamsa_ex */
 PyDoc_STRVAR(pyswe_get_ayanamsa_ex__doc__,
 "get_ayanamsa_ex($module, /, tjdet, flags)\n"
 "--\n"
@@ -1702,12 +1702,12 @@ PyDoc_STRVAR(pyswe_get_ayanamsa_ex__doc__,
 "        get_ayanamsa_ex_ut().\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (retflags, aya), as for get_ayanamsa_ex_ut().\n"
+"    swisseph3.Result: the tuple (retflags, aya), as for get_ayanamsa_ex_ut().\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: on a fatal error, as for get_ayanamsa_ex_ut().");
+"    swisseph3.Error: on a fatal error, as for get_ayanamsa_ex_ut().");
 
 static PyObject * pyswe_get_ayanamsa_ex FUNCARGS_KEYWDS
 {
@@ -1719,11 +1719,11 @@ static PyObject * pyswe_get_ayanamsa_ex FUNCARGS_KEYWDS
         return NULL;
     i = swe_get_ayanamsa_ex(jd, flags, &daya, err);
     if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.get_ayanamsa_ex: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.get_ayanamsa_ex: %s", err);
     return pyswe_result(Py_BuildValue("id", i, daya), err);
 }
 
-/* swisseph.get_ayanamsa_ex_ut */
+/* swisseph3.get_ayanamsa_ex_ut */
 PyDoc_STRVAR(pyswe_get_ayanamsa_ex_ut__doc__,
 "get_ayanamsa_ex_ut($module, /, tjdut, flags)\n"
 "--\n"
@@ -1756,7 +1756,7 @@ PyDoc_STRVAR(pyswe_get_ayanamsa_ex_ut__doc__,
 "        they do.\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (retflags, aya); note the order.\n"
+"    swisseph3.Result: the tuple (retflags, aya); note the order.\n"
 "\n"
 "    - retflags (int): bit flags used, e.g. SEFLG_SWIEPH (2).\n"
 "    - aya (float): the ayanamsha in degrees.\n"
@@ -1765,7 +1765,7 @@ PyDoc_STRVAR(pyswe_get_ayanamsa_ex_ut__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: on a fatal error, e.g. if an ayanamsha based on a star,\n"
+"    swisseph3.Error: on a fatal error, e.g. if an ayanamsha based on a star,\n"
 "        such as SE_SIDM_TRUE_CITRA, needs an ephemeris file that is not\n"
 "        found.\n"
 "\n"
@@ -1784,11 +1784,11 @@ static PyObject * pyswe_get_ayanamsa_ex_ut FUNCARGS_KEYWDS
     i = swe_get_ayanamsa_ex_ut(jd, flags, &daya, err);
     if (i < 0)
         return PyErr_Format(pyswe_Error,
-                            "swisseph.get_ayanamsa_ex_ut: %s", err);
+                            "swisseph3.get_ayanamsa_ex_ut: %s", err);
     return pyswe_result(Py_BuildValue("id", i, daya), err);
 }
 
-/* swisseph.get_ayanamsa_name */
+/* swisseph3.get_ayanamsa_name */
 PyDoc_STRVAR(pyswe_get_ayanamsa_name__doc__,
 "get_ayanamsa_name($module, /, sidmode)\n"
 "--\n"
@@ -1820,7 +1820,7 @@ static PyObject * pyswe_get_ayanamsa_name FUNCARGS_KEYWDS
     return Py_BuildValue("s", name ? name : "");
 }
 
-/* swisseph.get_ayanamsa_ut */
+/* swisseph3.get_ayanamsa_ut */
 PyDoc_STRVAR(pyswe_get_ayanamsa_ut__doc__,
 "get_ayanamsa_ut($module, /, tjdut)\n"
 "--\n"
@@ -1852,7 +1852,7 @@ static PyObject * pyswe_get_ayanamsa_ut FUNCARGS_KEYWDS
     return Py_BuildValue("d", swe_get_ayanamsa_ut(jd));
 }
 
-/* swisseph.get_current_file_data */
+/* swisseph3.get_current_file_data */
 PyDoc_STRVAR(pyswe_get_current_file_data__doc__,
 "get_current_file_data($module, /, fno)\n"
 "--\n"
@@ -1900,7 +1900,7 @@ static PyObject * pyswe_get_current_file_data FUNCARGS_KEYWDS
     return Py_BuildValue("sddi", path ? path : "", start, end, denum);
 }
 
-/* swisseph.get_library_path */
+/* swisseph3.get_library_path */
 PyDoc_STRVAR(pyswe_get_library_path__doc__,
 "get_library_path($module, /)\n"
 "--\n"
@@ -1908,7 +1908,7 @@ PyDoc_STRVAR(pyswe_get_library_path__doc__,
 "Return the path of the Swiss Ephemeris library in use.\n"
 "\n"
 "In pyswisseph3 the library is compiled into the module, so this is the path\n"
-"of the module file (e.g. swisseph.cpython-312-x86_64-linux-gnu.so).\n"
+"of the module file (e.g. swisseph3.cpython-312-x86_64-linux-gnu.so).\n"
 "\n"
 "Returns:\n"
 "    str: the path of the library.");
@@ -1920,7 +1920,7 @@ static PyObject * pyswe_get_library_path FUNCARGS_SELF
     return Py_BuildValue("s", swe_get_library_path(buf));
 }
 
-/* swisseph.get_planet_name */
+/* swisseph3.get_planet_name */
 PyDoc_STRVAR(pyswe_get_planet_name__doc__,
 "get_planet_name($module, /, planet)\n"
 "--\n"
@@ -1968,7 +1968,7 @@ static PyObject * pyswe_get_planet_name FUNCARGS_KEYWDS
             !strcmp(name, spl) || strstr(name, "not found") ? "" : name);
 }
 
-/* swisseph.get_orbital_elements */
+/* swisseph3.get_orbital_elements */
 PyDoc_STRVAR(pyswe_get_orbital_elements__doc__,
 "get_orbital_elements($module, /, tjdet, planet, flags)\n"
 "--\n"
@@ -2006,7 +2006,7 @@ PyDoc_STRVAR(pyswe_get_orbital_elements__doc__,
 "        implemented.\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: a tuple of 50 float; items 0 to 16 are used, the\n"
+"    swisseph3.Result: a tuple of 50 float; items 0 to 16 are used, the\n"
 "    others are 0. Angles are in degrees, distances in AU:\n"
 "\n"
 "    - 0: semimajor axis a;\n"
@@ -2034,7 +2034,7 @@ PyDoc_STRVAR(pyswe_get_orbital_elements__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: for the Sun, a lunar node or apogee (SE_MEAN_NODE,\n"
+"    swisseph3.Error: for the Sun, a lunar node or apogee (SE_MEAN_NODE,\n"
 "        SE_TRUE_NODE, SE_MEAN_APOG, SE_OSCU_APOG, SE_INTP_APOG,\n"
 "        SE_INTP_PERG), a negative body number, or if a position cannot be\n"
 "        computed, e.g. with a missing ephemeris file.\n"
@@ -2064,10 +2064,10 @@ static PyObject * pyswe_get_orbital_elements FUNCARGS_KEYWDS
             dret[29],dret[30],dret[31],dret[32],dret[33],dret[34],dret[35],
             dret[36],dret[37],dret[38],dret[39],dret[40],dret[41],dret[42],
             dret[43],dret[44],dret[45],dret[46],dret[47],dret[48],dret[49]), err);
-    return PyErr_Format(pyswe_Error, "swisseph.get_orbital_elements: %s", err);
+    return PyErr_Format(pyswe_Error, "swisseph3.get_orbital_elements: %s", err);
 }
 
-/* swisseph.get_tid_acc */
+/* swisseph3.get_tid_acc */
 PyDoc_STRVAR(pyswe_get_tid_acc__doc__,
 "get_tid_acc($module, /)\n"
 "--\n"
@@ -2089,7 +2089,7 @@ static PyObject * pyswe_get_tid_acc FUNCARGS_SELF
     return Py_BuildValue("d", swe_get_tid_acc());
 }
 
-/* swisseph.heliacal_pheno_ut */
+/* swisseph3.heliacal_pheno_ut */
 PyDoc_STRVAR(pyswe_heliacal_pheno_ut__doc__,
 "heliacal_pheno_ut($module, /, tjdut, geopos, atmo, observer, objname,\n"
 "                  eventtype, flags)\n"
@@ -2116,7 +2116,7 @@ PyDoc_STRVAR(pyswe_heliacal_pheno_ut__doc__,
 "    flags (int): bit flags, as for heliacal_ut().\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: a tuple of 50 float; angles in degrees, times as Julian\n"
+"    swisseph3.Result: a tuple of 50 float; angles in degrees, times as Julian\n"
 "    day UT, 99999999.0 (TJD_INVALID) for a time that is not available; the\n"
 "    names in parentheses are those of the manual:\n"
 "\n"
@@ -2157,7 +2157,7 @@ PyDoc_STRVAR(pyswe_heliacal_pheno_ut__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: on an error, e.g. an unknown star or a height outside\n"
+"    swisseph3.Error: on an error, e.g. an unknown star or a height outside\n"
 "        -500 to 25000 m.\n"
 "    TypeError: if geopos, atmo or observer is not a sequence of at least 3,\n"
 "        4 or 6 numbers.\n"
@@ -2184,17 +2184,17 @@ static PyObject * pyswe_heliacal_pheno_ut FUNCARGS_KEYWDS
     i = py_seq2d(o1, 3, geopos, err);
     if (i > 0)
         return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                "swisseph.heliacal_pheno_ut: geopos: %s", err);
+                                "swisseph3.heliacal_pheno_ut: geopos: %s", err);
     /* extract atmospheric */
     i = py_seq2d(o2, 4, atmo, err);
     if (i > 0)
         return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                "swisseph.heliacal_pheno_ut: atmo: %s", err);
+                                "swisseph3.heliacal_pheno_ut: atmo: %s", err);
     /* extract observer */
     i = py_seq2d(o3, 6, observ, err);
     if (i > 0)
         return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                              "swisseph.heliacal_pheno_ut: observer: %s", err);
+                              "swisseph3.heliacal_pheno_ut: observer: %s", err);
     /* the C function may change the object name (swe_vis_limit_mag()
      * lowercases it); never let it write into the Python string */
     strncpy(objname, obj, sizeof(objname) - 1);
@@ -2214,10 +2214,10 @@ static PyObject * pyswe_heliacal_pheno_ut FUNCARGS_KEYWDS
         dret[33],dret[34],dret[35],dret[36],dret[37],dret[38],dret[39],dret[40],
         dret[41],dret[42],dret[43],dret[44],dret[45],dret[46],dret[47],dret[48],
         dret[49]), err);
-    return PyErr_Format(pyswe_Error, "swisseph.heliacal_pheno_ut: %s", err);
+    return PyErr_Format(pyswe_Error, "swisseph3.heliacal_pheno_ut: %s", err);
 }
 
-/* swisseph.heliacal_ut */
+/* swisseph3.heliacal_ut */
 PyDoc_STRVAR(pyswe_heliacal_ut__doc__,
 "heliacal_ut($module, /, tjdut, geopos, atmo, observer, objname, eventtype,\n"
 "            flags)\n"
@@ -2277,7 +2277,7 @@ PyDoc_STRVAR(pyswe_heliacal_ut__doc__,
 "        epoch rather than of a particular year).\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (start, optimum, end), Julian days UT:\n"
+"    swisseph3.Result: the tuple (start, optimum, end), Julian days UT:\n"
 "\n"
 "    - start (float): begin of visibility;\n"
 "    - optimum (float): optimum visibility, 0 with SE_HELFLAG_NO_DETAILS;\n"
@@ -2287,7 +2287,7 @@ PyDoc_STRVAR(pyswe_heliacal_ut__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: on an error, e.g. objname \"sun\", an event type that\n"
+"    swisseph3.Error: on an error, e.g. objname \"sun\", an event type that\n"
 "        does not exist for the object, an unknown star, a height outside\n"
 "        -500 to 25000 m, or if no event is found within 5 synodic periods.\n"
 "    TypeError: if geopos, atmo or observer is not a sequence of at least 3,\n"
@@ -2315,17 +2315,17 @@ static PyObject * pyswe_heliacal_ut FUNCARGS_KEYWDS
     i = py_seq2d(o1, 3, geopos, err);
     if (i > 0)
         return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                    "swisseph.heliacal_ut: geopos: %s", err);
+                                    "swisseph3.heliacal_ut: geopos: %s", err);
     /* extract atmospheric */
     i = py_seq2d(o2, 4, atmo, err);
     if (i > 0)
         return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                    "swisseph.heliacal_ut: atmo: %s", err);
+                                    "swisseph3.heliacal_ut: atmo: %s", err);
     /* extract observer */
     i = py_seq2d(o3, 6, observ, err);
     if (i > 0)
         return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                    "swisseph.heliacal_ut: observer: %s", err);
+                                    "swisseph3.heliacal_ut: observer: %s", err);
     /* the C function may change the object name (swe_vis_limit_mag()
      * lowercases it); never let it write into the Python string */
     strncpy(objname, obj, sizeof(objname) - 1);
@@ -2337,10 +2337,10 @@ static PyObject * pyswe_heliacal_ut FUNCARGS_KEYWDS
                         evnt, flg, dret, err);
     if (i == 0)
         return pyswe_result(Py_BuildValue("ddd", dret[0], dret[1], dret[2]), err);
-    return PyErr_Format(pyswe_Error, "swisseph.heliacal_ut: %s", err);
+    return PyErr_Format(pyswe_Error, "swisseph3.heliacal_ut: %s", err);
 }
 
-/* swisseph.helio_cross */
+/* swisseph3.helio_cross */
 PyDoc_STRVAR(pyswe_helio_cross__doc__,
 "helio_cross($module, /, planet, x2cross, tjdet, flags=2, backwards=False)\n"
 "--\n"
@@ -2363,12 +2363,12 @@ PyDoc_STRVAR(pyswe_helio_cross__doc__,
 "        find the previous one, as for helio_cross_ut(). Default: False.\n"
 "\n"
 "Returns:\n"
-"    swisseph.FloatResult: Julian day number (TT) of the crossing.\n"
+"    swisseph3.FloatResult: Julian day number (TT) of the crossing.\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: as for helio_cross_ut().");
+"    swisseph3.Error: as for helio_cross_ut().");
 
 static PyObject * pyswe_helio_cross FUNCARGS_KEYWDS
 {
@@ -2382,11 +2382,11 @@ static PyObject * pyswe_helio_cross FUNCARGS_KEYWDS
         return NULL;
     backw = backw ? -1 : 1;
     if (swe_helio_cross(pl, x2, jd, flags, backw, &jdcross, err))
-        return PyErr_Format(pyswe_Error, "swisseph.helio_cross: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.helio_cross: %s", err);
     return pyswe_result(Py_BuildValue("d", jdcross), err);
 }
 
-/* swisseph.helio_cross_ut */
+/* swisseph3.helio_cross_ut */
 PyDoc_STRVAR(pyswe_helio_cross_ut__doc__,
 "helio_cross_ut($module, /, planet, x2cross, tjdut, flags=2, backwards=False)\n"
 "--\n"
@@ -2418,12 +2418,12 @@ PyDoc_STRVAR(pyswe_helio_cross_ut__doc__,
 "        true value, e.g. 1 or -1, means backwards. Default: False.\n"
 "\n"
 "Returns:\n"
-"    swisseph.FloatResult: Julian day number (UT) of the crossing.\n"
+"    swisseph3.FloatResult: Julian day number (UT) of the crossing.\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: for the Sun, the Moon, a lunar node or apogee\n"
+"    swisseph3.Error: for the Sun, the Moon, a lunar node or apogee\n"
 "        (SE_MEAN_NODE to SE_OSCU_APOG, SE_INTP_APOG, SE_INTP_PERG), or if\n"
 "        the position cannot be computed, e.g. for a date beyond the limits\n"
 "        of the ephemeris or with a missing ephemeris file.\n"
@@ -2445,11 +2445,11 @@ static PyObject * pyswe_helio_cross_ut FUNCARGS_KEYWDS
         return NULL;
     backw = backw ? -1 : 1;
     if (swe_helio_cross_ut(pl, x2, jd, flags, backw, &jdcross, err))
-        return PyErr_Format(pyswe_Error, "swisseph.helio_cross_ut: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.helio_cross_ut: %s", err);
     return pyswe_result(Py_BuildValue("d", jdcross), err);
 }
 
-/* swisseph.house_name */
+/* swisseph3.house_name */
 PyDoc_STRVAR(pyswe_house_name__doc__,
 "house_name($module, /, hsys)\n"
 "--\n"
@@ -2484,7 +2484,7 @@ static PyObject * pyswe_house_name FUNCARGS_KEYWDS
     return Py_BuildValue("s", h != 'P' && !strcmp(nam, "Placidus") ? "" : nam);
 }
 
-/* swisseph.house_pos */
+/* swisseph3.house_pos */
 PyDoc_STRVAR(pyswe_house_pos__doc__,
 "house_pos($module, /, armc, geolat, eps, objcoord, hsys=b'P')\n"
 "--\n"
@@ -2522,7 +2522,7 @@ PyDoc_STRVAR(pyswe_house_pos__doc__,
 "    hsys (bytes): house system, one letter as for houses(). Default: b'P'.\n"
 "\n"
 "Returns:\n"
-"    swisseph.FloatResult: the house position, from 1.0 to 12.999999 (to\n"
+"    swisseph3.FloatResult: the house position, from 1.0 to 12.999999 (to\n"
 "    36.999999 with b'G'), or 0.0 if it could not be calculated.\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none.\n"
@@ -2553,14 +2553,14 @@ static PyObject * pyswe_house_pos FUNCARGS_KEYWDS
     i = py_seq2d(coord, 2, obj, err);
     if (i > 0)
         return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                    "swisseph.house_pos: objcoord: %s", err);
+                                    "swisseph3.house_pos: objcoord: %s", err);
     res = swe_house_pos(armc, lat, obl, hsys, obj, err);
     if (res < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.house_pos: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.house_pos: %s", err);
     return pyswe_result(Py_BuildValue("d", res), err);
 }
 
-/* swisseph.houses */
+/* swisseph3.houses */
 
 PyDoc_STRVAR(pyswe_houses__doc__,
 "houses($module, /, tjdut, lat, lon, hsys=b'P')\n"
@@ -2616,7 +2616,7 @@ PyDoc_STRVAR(pyswe_houses__doc__,
 "    hsys (bytes): house system, one letter (see above). Default: b'P'.\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (cusps, ascmc)\n"
+"    swisseph3.Result: the tuple (cusps, ascmc)\n"
 "\n"
 "    - cusps (tuple of 13 float): house cusps in degrees, indexed as in the C\n"
 "      library: cusps[0] is unused (0.0), cusps[1] is the cusp of house 1, ...,\n"
@@ -2666,14 +2666,14 @@ static PyObject * pyswe_houses FUNCARGS_KEYWDS
         double c2[37], a2[10];
         swe_houses_ex2(jd, 0, lat, lon, hsys, c2, a2, NULL, NULL, err);
         if (pyswe_cusps_are_zero(cusps))
-            return PyErr_Format(pyswe_Error, "swisseph.houses: %s", err);
+            return PyErr_Format(pyswe_Error, "swisseph3.houses: %s", err);
     }
     return pyswe_result(Py_BuildValue("(NN)",
                                       pyswe_dtuple(cusps, pyswe_ncusps(hsys)),
                                       pyswe_dtuple(ascmc, 8)), err);
 }
 
-/* swisseph.houses_armc */
+/* swisseph3.houses_armc */
 PyDoc_STRVAR(pyswe_houses_armc__doc__,
 "houses_armc($module, /, armc, lat, eps, hsys=b'P', ascmc9=0.0)\n"
 "--\n"
@@ -2708,13 +2708,13 @@ PyDoc_STRVAR(pyswe_houses_armc__doc__,
 "        systems. Default: 0.0.\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (cusps, ascmc), as for houses(): cusps has\n"
+"    swisseph3.Result: the tuple (cusps, ascmc), as for houses(): cusps has\n"
 "    13 floats (37 with b'G'), cusps[0] is unused and house n is cusps[n].\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none; e.g. within the polar circle, Porphyry houses (see houses()).\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: for the Sunshine houses with ascmc9 outside -24 to 24.\n"
+"    swisseph3.Error: for the Sunshine houses with ascmc9 outside -24 to 24.\n"
 "    TypeError: if hsys is not bytes of length 1.\n"
 "\n"
 "Example:\n"
@@ -2742,14 +2742,14 @@ static PyObject * pyswe_houses_armc FUNCARGS_KEYWDS
         a2[9] = ascmc[9];
         swe_houses_armc_ex2(armc, lat, obl, hsys, c2, a2, NULL, NULL, err);
         if (pyswe_cusps_are_zero(cusps))
-            return PyErr_Format(pyswe_Error, "swisseph.houses_armc: %s", err);
+            return PyErr_Format(pyswe_Error, "swisseph3.houses_armc: %s", err);
     }
     return pyswe_result(Py_BuildValue("(NN)",
                                       pyswe_dtuple(cusps, pyswe_ncusps(hsys)),
                                       pyswe_dtuple(ascmc, 8)), err);
 }
 
-/* swisseph.houses_armc_ex2 */
+/* swisseph3.houses_armc_ex2 */
 PyDoc_STRVAR(pyswe_houses_armc_ex2__doc__,
 "houses_armc_ex2($module, /, armc, lat, eps, hsys=b'P', ascmc9=0.0)\n"
 "--\n"
@@ -2770,13 +2770,13 @@ PyDoc_STRVAR(pyswe_houses_armc_ex2__doc__,
 "        houses b'I' and b'i', as for houses_armc(). Default: 0.0.\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (cusps, ascmc, cusps_speed, ascmc_speed), as\n"
+"    swisseph3.Result: the tuple (cusps, ascmc, cusps_speed, ascmc_speed), as\n"
 "    for houses_ex2().\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none; e.g. within the polar circle, Porphyry houses (see houses()).\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: for the Sunshine houses with ascmc9 outside -24 to 24;\n"
+"    swisseph3.Error: for the Sunshine houses with ascmc9 outside -24 to 24;\n"
 "        the message gives the reason.\n"
 "    TypeError: if hsys is not bytes of length 1.");
 
@@ -2795,7 +2795,7 @@ static PyObject * pyswe_houses_armc_ex2 FUNCARGS_KEYWDS
                               cuspspeed, ascmcspeed, err);
     /* Porphyry cusps (reason in serr) or all 0, see pyswe_cusps_are_zero() */
     if (ret < 0 && pyswe_cusps_are_zero(cusps))
-        return PyErr_Format(pyswe_Error, "swisseph.houses_armc_ex2: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.houses_armc_ex2: %s", err);
     return pyswe_result(Py_BuildValue("(NNNN)",
                                       pyswe_dtuple(cusps, pyswe_ncusps(hsys)),
                                       pyswe_dtuple(ascmc, 8),
@@ -2803,7 +2803,7 @@ static PyObject * pyswe_houses_armc_ex2 FUNCARGS_KEYWDS
                                       pyswe_dtuple(ascmcspeed, 8)), err);
 }
 
-/* swisseph.houses_ex */
+/* swisseph3.houses_ex */
 PyDoc_STRVAR(pyswe_houses_ex__doc__,
 "houses_ex($module, /, tjdut, lat, lon, hsys=b'P', flags=0)\n"
 "--\n"
@@ -2827,7 +2827,7 @@ PyDoc_STRVAR(pyswe_houses_ex__doc__,
 "        SEFLG_NONUT. Default: 0.\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (cusps, ascmc), as for houses(): cusps has\n"
+"    swisseph3.Result: the tuple (cusps, ascmc), as for houses(): cusps has\n"
 "    13 floats (37 with b'G'), cusps[0] is unused and house n is cusps[n].\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none; e.g. within the polar circle, Porphyry houses (see houses()).\n"
@@ -2857,14 +2857,14 @@ static PyObject * pyswe_houses_ex FUNCARGS_KEYWDS
         double c2[37], a2[10];
         swe_houses_ex2(jd, flag, lat, lon, hsys, c2, a2, NULL, NULL, err);
         if (pyswe_cusps_are_zero(cusps))
-            return PyErr_Format(pyswe_Error, "swisseph.houses_ex: %s", err);
+            return PyErr_Format(pyswe_Error, "swisseph3.houses_ex: %s", err);
     }
     return pyswe_result(Py_BuildValue("(NN)",
                                       pyswe_dtuple(cusps, pyswe_ncusps(hsys)),
                                       pyswe_dtuple(ascmc, 8)), err);
 }
 
-/* swisseph.houses_ex2 */
+/* swisseph3.houses_ex2 */
 PyDoc_STRVAR(pyswe_houses_ex2__doc__,
 "houses_ex2($module, /, tjdut, lat, lon, hsys=b'P', flags=0)\n"
 "--\n"
@@ -2888,7 +2888,7 @@ PyDoc_STRVAR(pyswe_houses_ex2__doc__,
 "        SEFLG_NONUT, as for houses_ex(). Default: 0.\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (cusps, ascmc, cusps_speed, ascmc_speed)\n"
+"    swisseph3.Result: the tuple (cusps, ascmc, cusps_speed, ascmc_speed)\n"
 "\n"
 "    - cusps (tuple of 13 float), ascmc (tuple of 8 float): as for houses();\n"
 "      cusps[0] is unused and house n is cusps[n] (37 floats with b'G').\n"
@@ -2921,7 +2921,7 @@ static PyObject * pyswe_houses_ex2 FUNCARGS_KEYWDS
                          cuspspeed, ascmcspeed, err);
     /* Porphyry cusps (reason in serr) or all 0, see pyswe_cusps_are_zero() */
     if (ret < 0 && pyswe_cusps_are_zero(cusps))
-        return PyErr_Format(pyswe_Error, "swisseph.houses_ex2: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.houses_ex2: %s", err);
     return pyswe_result(Py_BuildValue("(NNNN)",
                                       pyswe_dtuple(cusps, pyswe_ncusps(hsys)),
                                       pyswe_dtuple(ascmc, 8),
@@ -2929,7 +2929,7 @@ static PyObject * pyswe_houses_ex2 FUNCARGS_KEYWDS
                                       pyswe_dtuple(ascmcspeed, 8)), err);
 }
 
-/* swisseph.jdet_to_utc */
+/* swisseph3.jdet_to_utc */
 PyDoc_STRVAR(pyswe_jdet_to_utc__doc__,
 "jdet_to_utc($module, /, tjdet, cal=1)\n"
 "--\n"
@@ -2972,12 +2972,12 @@ static PyObject * pyswe_jdet_to_utc FUNCARGS_KEYWDS
         return NULL;
     if (flg != SE_GREG_CAL && flg != SE_JUL_CAL)
         return PyErr_Format(PyExc_ValueError,
-                            "swisseph.jdet_to_utc: invalid calendar (%d)", flg);
+                            "swisseph3.jdet_to_utc: invalid calendar (%d)", flg);
     swe_jdet_to_utc(et, flg, &y, &m, &d, &h, &mi, &s);
     return Py_BuildValue("iiiiid", y, m, d, h, mi, s);
 }
 
-/* swisseph.jdut1_to_utc */
+/* swisseph3.jdut1_to_utc */
 PyDoc_STRVAR(pyswe_jdut1_to_utc__doc__,
 "jdut1_to_utc($module, /, tjdut, cal=1)\n"
 "--\n"
@@ -3018,12 +3018,12 @@ static PyObject * pyswe_jdut1_to_utc FUNCARGS_KEYWDS
         return NULL;
     if (flg != SE_GREG_CAL && flg != SE_JUL_CAL)
         return PyErr_Format(PyExc_ValueError,
-                           "swisseph.jdut1_to_utc: invalid calendar (%d)", flg);
+                           "swisseph3.jdut1_to_utc: invalid calendar (%d)", flg);
     swe_jdut1_to_utc(ut, flg, &y, &m, &d, &h, &mi, &s);
     return Py_BuildValue("iiiiid", y, m, d, h, mi, s);
 }
 
-/* swisseph.julday */
+/* swisseph3.julday */
 PyDoc_STRVAR(pyswe_julday__doc__,
 "julday($module, /, year, month, day, hour=12.0, cal=1)\n"
 "--\n"
@@ -3072,11 +3072,11 @@ static PyObject * pyswe_julday FUNCARGS_KEYWDS
         return NULL;
     if (cal != SE_GREG_CAL && cal != SE_JUL_CAL)
         return PyErr_Format(PyExc_ValueError,
-                            "swisseph.julday: invalid calendar (%d)", cal);
+                            "swisseph3.julday: invalid calendar (%d)", cal);
     return Py_BuildValue("d", swe_julday(year, month, day, hour, cal));
 }
 
-/* swisseph.lat_to_lmt */
+/* swisseph3.lat_to_lmt */
 PyDoc_STRVAR(pyswe_lat_to_lmt__doc__,
 "lat_to_lmt($module, /, tjdlat, geolon)\n"
 "--\n"
@@ -3097,12 +3097,12 @@ PyDoc_STRVAR(pyswe_lat_to_lmt__doc__,
 "        negative.\n"
 "\n"
 "Returns:\n"
-"    swisseph.FloatResult: Julian day number in local mean time (a float).\n"
+"    swisseph3.FloatResult: Julian day number in local mean time (a float).\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: if the position of the Sun cannot be computed, e.g.\n"
+"    swisseph3.Error: if the position of the Sun cannot be computed, e.g.\n"
 "        for a date outside 1200 to 2400 without ephemeris files.\n"
 "\n"
 "Example:\n"
@@ -3120,11 +3120,11 @@ static PyObject * pyswe_lat_to_lmt FUNCARGS_KEYWDS
         return NULL;
     i = swe_lat_to_lmt(jd, lon, &ret, err);
     if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.lat_to_lmt: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.lat_to_lmt: %s", err);
     return pyswe_result(Py_BuildValue("d", ret), err);
 }
 
-/* swisseph.lmt_to_lat */
+/* swisseph3.lmt_to_lat */
 PyDoc_STRVAR(pyswe_lmt_to_lat__doc__,
 "lmt_to_lat($module, /, tjdlmt, geolon)\n"
 "--\n"
@@ -3141,12 +3141,12 @@ PyDoc_STRVAR(pyswe_lmt_to_lat__doc__,
 "        negative.\n"
 "\n"
 "Returns:\n"
-"    swisseph.FloatResult: Julian day number in local apparent time (a float).\n"
+"    swisseph3.FloatResult: Julian day number in local apparent time (a float).\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: if the position of the Sun cannot be computed, e.g.\n"
+"    swisseph3.Error: if the position of the Sun cannot be computed, e.g.\n"
 "        for a date outside 1200 to 2400 without ephemeris files.\n"
 "\n"
 "Example:\n"
@@ -3163,11 +3163,11 @@ static PyObject * pyswe_lmt_to_lat FUNCARGS_KEYWDS
         return NULL;
     i = swe_lmt_to_lat(jd, lon, &ret, err);
     if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.lmt_to_lat: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.lmt_to_lat: %s", err);
     return pyswe_result(Py_BuildValue("d", ret), err);
 }
 
-/* swisseph.lun_eclipse_how */
+/* swisseph3.lun_eclipse_how */
 PyDoc_STRVAR(pyswe_lun_eclipse_how__doc__,
 "lun_eclipse_how($module, /, tjdut, geopos, flags=2)\n"
 "--\n"
@@ -3188,7 +3188,7 @@ PyDoc_STRVAR(pyswe_lun_eclipse_how__doc__,
 "        Default: SEFLG_SWIEPH (2).\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (retflags, attr)\n"
+"    swisseph3.Result: the tuple (retflags, attr)\n"
 "\n"
 "    - retflags (int): SE_ECL_TOTAL, SE_ECL_PARTIAL or SE_ECL_PENUMBRAL; 0 if\n"
 "      there is no eclipse at tjdut, or if the Moon is below the horizon at\n"
@@ -3213,7 +3213,7 @@ PyDoc_STRVAR(pyswe_lun_eclipse_how__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: on an error, e.g. a height outside -500 to 25000 m, or\n"
+"    swisseph3.Error: on an error, e.g. a height outside -500 to 25000 m, or\n"
 "        if the positions of Sun and Moon cannot be computed.\n"
 "    TypeError: if geopos is not a sequence of at least 3 numbers.\n"
 "\n"
@@ -3236,20 +3236,20 @@ static PyObject * pyswe_lun_eclipse_how FUNCARGS_KEYWDS
     i = py_seq2d(gp, 3, geopos, err);
     if (i > 0)
         return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                "swisseph.lun_eclipse_how: geopos: %s", err);
+                                "swisseph3.lun_eclipse_how: geopos: %s", err);
     /* setting topo params */
     if (flag & SEFLG_TOPOCTR)
         swe_set_topo(geopos[0], geopos[1], geopos[2]);
     i = swe_lun_eclipse_how(jd, flag, geopos, attr, err);
     if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.lun_eclipse_how: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.lun_eclipse_how: %s", err);
     return pyswe_result(Py_BuildValue("i(dddddddddddddddddddd)", i,attr[0],attr[1],attr[2],
         attr[3],attr[4],attr[5],attr[6],attr[7],attr[8],attr[9],attr[10],
         attr[11],attr[12],attr[13],attr[14],attr[15],attr[16],attr[17],
         attr[18],attr[19]), err);
 }
 
-/* swisseph.lun_eclipse_when */
+/* swisseph3.lun_eclipse_when */
 PyDoc_STRVAR(pyswe_lun_eclipse_when__doc__,
 "lun_eclipse_when($module, /, tjdut, flags=2, ecltype=0, backwards=0)\n"
 "--\n"
@@ -3270,7 +3270,7 @@ PyDoc_STRVAR(pyswe_lun_eclipse_when__doc__,
 "        backward. Default: 0.\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (retflags, tret)\n"
+"    swisseph3.Result: the tuple (retflags, tret)\n"
 "\n"
 "    - retflags (int): type of the eclipse found: SE_ECL_TOTAL, SE_ECL_PARTIAL\n"
 "      or SE_ECL_PENUMBRAL.\n"
@@ -3291,7 +3291,7 @@ PyDoc_STRVAR(pyswe_lun_eclipse_when__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: on an error, e.g. if the positions of Sun and Moon\n"
+"    swisseph3.Error: on an error, e.g. if the positions of Sun and Moon\n"
 "        cannot be computed, or if ecltype asks only for annular eclipses,\n"
 "        which do not exist for the Moon.\n"
 "\n"
@@ -3310,12 +3310,12 @@ static PyObject * pyswe_lun_eclipse_when FUNCARGS_KEYWDS
         return NULL;
     i = swe_lun_eclipse_when(jd, flag, ecltype, tret, backw, err);
     if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.lun_eclipse_when: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.lun_eclipse_when: %s", err);
     return pyswe_result(Py_BuildValue("i(dddddddddd)", i,tret[0],tret[1],tret[2],tret[3],
                          tret[4],tret[5],tret[6],tret[7],tret[8],tret[9]), err);
 }
 
-/* swisseph.lun_eclipse_when_loc */
+/* swisseph3.lun_eclipse_when_loc */
 PyDoc_STRVAR(pyswe_lun_eclipse_when_loc__doc__,
 "lun_eclipse_when_loc($module, /, tjdut, geopos, flags=2, backwards=0)\n"
 "--\n"
@@ -3337,7 +3337,7 @@ PyDoc_STRVAR(pyswe_lun_eclipse_when_loc__doc__,
 "        backward. Default: 0.\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (retflags, tret, attr)\n"
+"    swisseph3.Result: the tuple (retflags, tret, attr)\n"
 "\n"
 "    - retflags (int): type of the eclipse, SE_ECL_TOTAL, SE_ECL_PARTIAL or\n"
 "      SE_ECL_PENUMBRAL, and the visible phases: SE_ECL_VISIBLE,\n"
@@ -3366,7 +3366,7 @@ PyDoc_STRVAR(pyswe_lun_eclipse_when_loc__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: on an error, e.g. a height outside -500 to 25000 m, or\n"
+"    swisseph3.Error: on an error, e.g. a height outside -500 to 25000 m, or\n"
 "        if the positions of Sun and Moon cannot be computed.\n"
 "    TypeError: if geopos is not a sequence of at least 3 numbers.\n"
 "\n"
@@ -3389,14 +3389,14 @@ static PyObject * pyswe_lun_eclipse_when_loc FUNCARGS_KEYWDS
     i = py_seq2d(gp, 3, geopos, err);
     if (i > 0)
         return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                            "swisseph.lun_eclipse_when_loc: geopos: %s", err);
+                            "swisseph3.lun_eclipse_when_loc: geopos: %s", err);
     /* set topo params */
     if (flag & SEFLG_TOPOCTR)
         swe_set_topo(geopos[0], geopos[1], geopos[2]);
     i = swe_lun_eclipse_when_loc(jd, flag, geopos, tret, attr, backw, err);
     if (i < 0)
         return PyErr_Format(pyswe_Error,
-                            "swisseph.lun_eclipse_when_loc: %s", err);
+                            "swisseph3.lun_eclipse_when_loc: %s", err);
     return pyswe_result(Py_BuildValue("i(dddddddddd)(dddddddddddddddddddd)", i,tret[0],
         tret[1],tret[2],tret[3],tret[4],tret[5],tret[6],tret[7],tret[8],tret[9],
         attr[0],attr[1],attr[2],attr[3],attr[4],attr[5],attr[6],attr[7],
@@ -3404,7 +3404,7 @@ static PyObject * pyswe_lun_eclipse_when_loc FUNCARGS_KEYWDS
         attr[16],attr[17],attr[18],attr[19]), err);
 }
 
-/* swisseph.lun_occult_when_glob */
+/* swisseph3.lun_occult_when_glob */
 PyDoc_STRVAR(pyswe_lun_occult_when_glob__doc__,
 "lun_occult_when_glob($module, /, tjdut, body, flags=2, ecltype=0, backwards=0)\n"
 "--\n"
@@ -3440,7 +3440,7 @@ PyDoc_STRVAR(pyswe_lun_occult_when_glob__doc__,
 "        backwards=SE_ECL_ONE_TRY. Default: 0.\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (retflags, tret)\n"
+"    swisseph3.Result: the tuple (retflags, tret)\n"
 "\n"
 "    - retflags (int): type of the occultation found: SE_ECL_TOTAL or\n"
 "      SE_ECL_PARTIAL (with SE_SUN also SE_ECL_ANNULAR or SE_ECL_ANNULAR_TOTAL),\n"
@@ -3463,7 +3463,7 @@ PyDoc_STRVAR(pyswe_lun_occult_when_glob__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: on an error, e.g. an unknown star, a star that the\n"
+"    swisseph3.Error: on an error, e.g. an unknown star, a star that the\n"
 "        Moon never occults (ecliptic latitude beyond 7 degrees), an\n"
 "        annular type for a body other than the Sun, or if positions cannot\n"
 "        be computed.\n"
@@ -3488,7 +3488,7 @@ static PyObject * pyswe_lun_occult_when_glob FUNCARGS_KEYWDS
     i = py_obj2plstar(body, &pl, &star);
     if (i > 0) {
         PyErr_SetString(PyExc_TypeError,
-                        "swisseph.lun_occult_when_glob: invalid body type");
+                        "swisseph3.lun_occult_when_glob: invalid body type");
         return NULL;
     }
     if (star) {
@@ -3498,12 +3498,12 @@ static PyObject * pyswe_lun_occult_when_glob FUNCARGS_KEYWDS
     i = swe_lun_occult_when_glob(jd, pl, st, flag, ecltype, tret, backw, err);
     if (i < 0)
         return PyErr_Format(pyswe_Error,
-                            "swisseph.lun_occult_when_glob: %s", err);
+                            "swisseph3.lun_occult_when_glob: %s", err);
     return pyswe_result(Py_BuildValue("i(dddddddddd)", i,tret[0],tret[1],tret[2],tret[3],
                          tret[4],tret[5],tret[6],tret[7],tret[8],tret[9]), err);
 }
 
-/* swisseph.lun_occult_when_loc */
+/* swisseph3.lun_occult_when_loc */
 PyDoc_STRVAR(pyswe_lun_occult_when_loc__doc__,
 "lun_occult_when_loc($module, /, tjdut, body, geopos, flags=2, backwards=0)\n"
 "--\n"
@@ -3533,7 +3533,7 @@ PyDoc_STRVAR(pyswe_lun_occult_when_loc__doc__,
 "        backward; SE_ECL_ONE_TRY (32768) may be added. Default: 0.\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (retflags, tret, attr)\n"
+"    swisseph3.Result: the tuple (retflags, tret, attr)\n"
 "\n"
 "    - retflags (int): 0 if none was found with SE_ECL_ONE_TRY; otherwise the\n"
 "      local type SE_ECL_TOTAL or SE_ECL_PARTIAL (with SE_SUN also\n"
@@ -3580,7 +3580,7 @@ PyDoc_STRVAR(pyswe_lun_occult_when_loc__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: on an error, e.g. an unknown star, a star that the\n"
+"    swisseph3.Error: on an error, e.g. an unknown star, a star that the\n"
 "        Moon never occults (ecliptic latitude beyond 7 degrees), a height\n"
 "        outside -500 to 25000 m, or if positions cannot be computed.\n"
 "    TypeError: if body is neither an int nor a str, or geopos is not a\n"
@@ -3608,7 +3608,7 @@ static PyObject * pyswe_lun_occult_when_loc FUNCARGS_KEYWDS
     i = py_obj2plstar(body, &pl, &star);
     if (i > 0) {
         PyErr_SetString(PyExc_TypeError,
-            "swisseph.lun_occult_when_loc: invalid body type");
+            "swisseph3.lun_occult_when_loc: invalid body type");
         return NULL;
     }
     if (star) {
@@ -3619,7 +3619,7 @@ static PyObject * pyswe_lun_occult_when_loc FUNCARGS_KEYWDS
     i = py_seq2d(gp, 3, geopos, err);
     if (i > 0)
         return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                            "swisseph.lun_occult_when_loc: geopos: %s", err);
+                            "swisseph3.lun_occult_when_loc: geopos: %s", err);
     /* set topo params */
     if (flag & SEFLG_TOPOCTR)
         swe_set_topo(geopos[0], geopos[1], geopos[2]);
@@ -3627,7 +3627,7 @@ static PyObject * pyswe_lun_occult_when_loc FUNCARGS_KEYWDS
                                 attr, backw, err);
     if (i < 0)
         return PyErr_Format(pyswe_Error,
-                            "swisseph.lun_occult_when_loc: %s", err);
+                            "swisseph3.lun_occult_when_loc: %s", err);
     return pyswe_result(Py_BuildValue("i(dddddddddd)(dddddddddddddddddddd)", i,tret[0],
         tret[1],tret[2],tret[3],tret[4],tret[5],tret[6],tret[7],tret[8],tret[9],
         attr[0],attr[1],attr[2],attr[3],attr[4],attr[5],attr[6],attr[7],attr[8],
@@ -3635,7 +3635,7 @@ static PyObject * pyswe_lun_occult_when_loc FUNCARGS_KEYWDS
         attr[17],attr[18],attr[19]), err);
 }
 
-/* swisseph.lun_occult_where */
+/* swisseph3.lun_occult_where */
 PyDoc_STRVAR(pyswe_lun_occult_where__doc__,
 "lun_occult_where($module, /, tjdut, body, flags=2)\n"
 "--\n"
@@ -3657,7 +3657,7 @@ PyDoc_STRVAR(pyswe_lun_occult_where__doc__,
 "        are ignored. Default: SEFLG_SWIEPH (2).\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (retflags, geopos, attr)\n"
+"    swisseph3.Result: the tuple (retflags, geopos, attr)\n"
 "\n"
 "    - retflags (int): type of the occultation: SE_ECL_TOTAL or SE_ECL_PARTIAL\n"
 "      (with SE_SUN also SE_ECL_ANNULAR), combined with SE_ECL_CENTRAL or\n"
@@ -3673,7 +3673,7 @@ PyDoc_STRVAR(pyswe_lun_occult_where__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: on an error, e.g. an unknown star, or if positions\n"
+"    swisseph3.Error: on an error, e.g. an unknown star, or if positions\n"
 "        cannot be computed.\n"
 "    TypeError: if body is neither an int nor a str.\n"
 "\n"
@@ -3696,7 +3696,7 @@ static PyObject * pyswe_lun_occult_where FUNCARGS_KEYWDS
     i = py_obj2plstar(body, &pl, &star);
     if (i > 0) {
         PyErr_SetString(PyExc_TypeError,
-                        "swisseph.lun_occult_where: invalid body type");
+                        "swisseph3.lun_occult_where: invalid body type");
         return NULL;
     }
     if (star) {
@@ -3705,7 +3705,7 @@ static PyObject * pyswe_lun_occult_where FUNCARGS_KEYWDS
     }
     i = swe_lun_occult_where(jd, pl, st, flag, geopos, attr, err);
     if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.lun_occult_where: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.lun_occult_where: %s", err);
     return pyswe_result(Py_BuildValue("i(dddddddddd)(dddddddddddddddddddd)", i,geopos[0],
         geopos[1],geopos[2],geopos[3],geopos[4],geopos[5],geopos[6],geopos[7],
         geopos[8],geopos[9],attr[0],attr[1],attr[2],attr[3],attr[4],attr[5],
@@ -3713,7 +3713,7 @@ static PyObject * pyswe_lun_occult_where FUNCARGS_KEYWDS
         attr[14],attr[15],attr[16],attr[17],attr[18],attr[19]), err);
 }
 
-/* swisseph.mooncross */
+/* swisseph3.mooncross */
 PyDoc_STRVAR(pyswe_mooncross__doc__,
 "mooncross($module, /, x2cross, tjdet, flags=2)\n"
 "--\n"
@@ -3732,12 +3732,12 @@ PyDoc_STRVAR(pyswe_mooncross__doc__,
 "        Default: SEFLG_SWIEPH (2).\n"
 "\n"
 "Returns:\n"
-"    swisseph.FloatResult: Julian day number (TT) of the crossing.\n"
+"    swisseph3.FloatResult: Julian day number (TT) of the crossing.\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: if the position of the Moon cannot be computed, e.g.\n"
+"    swisseph3.Error: if the position of the Moon cannot be computed, e.g.\n"
 "        for a date beyond the limits of the ephemeris or with a missing\n"
 "        ephemeris file.");
 
@@ -3751,11 +3751,11 @@ static PyObject * pyswe_mooncross FUNCARGS_KEYWDS
                                      &x2, &jd, &flags))
         return NULL;
     if ((res = swe_mooncross(x2, jd, flags, err)) < jd)
-        return PyErr_Format(pyswe_Error, "swisseph.mooncross: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.mooncross: %s", err);
     return pyswe_result(Py_BuildValue("d", res), err);
 }
 
-/* swisseph.mooncross_node */
+/* swisseph3.mooncross_node */
 PyDoc_STRVAR(pyswe_mooncross_node__doc__,
 "mooncross_node($module, /, tjdet, flags=2)\n"
 "--\n"
@@ -3773,13 +3773,13 @@ PyDoc_STRVAR(pyswe_mooncross_node__doc__,
 "        Default: SEFLG_SWIEPH (2).\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (jd_cross, xlon, xlat), as for\n"
+"    swisseph3.Result: the tuple (jd_cross, xlon, xlat), as for\n"
 "    mooncross_node_ut(), but jd_cross in Terrestrial Time.\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: if the position of the Moon cannot be computed, e.g.\n"
+"    swisseph3.Error: if the position of the Moon cannot be computed, e.g.\n"
 "        for a date beyond the limits of the ephemeris or with a missing\n"
 "        ephemeris file.");
 
@@ -3792,11 +3792,11 @@ static PyObject * pyswe_mooncross_node FUNCARGS_KEYWDS
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "d|i", kwlist, &jd, &flags))
         return NULL;
     if ((res = swe_mooncross_node(jd, flags, &xlon, &xlat, err)) < jd)
-        return PyErr_Format(pyswe_Error, "swisseph.mooncross_node: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.mooncross_node: %s", err);
     return pyswe_result(Py_BuildValue("ddd", res, xlon, xlat), err);
 }
 
-/* swisseph.mooncross_node_ut */
+/* swisseph3.mooncross_node_ut */
 PyDoc_STRVAR(pyswe_mooncross_node_ut__doc__,
 "mooncross_node_ut($module, /, tjdut, flags=2)\n"
 "--\n"
@@ -3819,7 +3819,7 @@ PyDoc_STRVAR(pyswe_mooncross_node_ut__doc__,
 "        calc_ut(). Default: SEFLG_SWIEPH (2).\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (jd_cross, xlon, xlat)\n"
+"    swisseph3.Result: the tuple (jd_cross, xlon, xlat)\n"
 "\n"
 "    - jd_cross (float): Julian day number (UT) of the crossing;\n"
 "    - xlon (float): ecliptic longitude of the Moon at the crossing, in degrees;\n"
@@ -3830,7 +3830,7 @@ PyDoc_STRVAR(pyswe_mooncross_node_ut__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: if the position of the Moon cannot be computed, e.g.\n"
+"    swisseph3.Error: if the position of the Moon cannot be computed, e.g.\n"
 "        for a date beyond the limits of the ephemeris or with a missing\n"
 "        ephemeris file.\n"
 "\n"
@@ -3846,11 +3846,11 @@ static PyObject * pyswe_mooncross_node_ut FUNCARGS_KEYWDS
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "d|i", kwlist, &jd, &flags))
         return NULL;
     if ((res = swe_mooncross_node_ut(jd, flags, &xlon, &xlat, err)) < jd)
-        return PyErr_Format(pyswe_Error, "swisseph.mooncross_node_ut: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.mooncross_node_ut: %s", err);
     return pyswe_result(Py_BuildValue("ddd", res, xlon, xlat), err);
 }
 
-/* swisseph.mooncross_ut */
+/* swisseph3.mooncross_ut */
 PyDoc_STRVAR(pyswe_mooncross_ut__doc__,
 "mooncross_ut($module, /, x2cross, tjdut, flags=2)\n"
 "--\n"
@@ -3876,12 +3876,12 @@ PyDoc_STRVAR(pyswe_mooncross_ut__doc__,
 "        the equator). Default: SEFLG_SWIEPH (2).\n"
 "\n"
 "Returns:\n"
-"    swisseph.FloatResult: Julian day number (UT) of the crossing.\n"
+"    swisseph3.FloatResult: Julian day number (UT) of the crossing.\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: if the position of the Moon cannot be computed, e.g.\n"
+"    swisseph3.Error: if the position of the Moon cannot be computed, e.g.\n"
 "        for a date beyond the limits of the ephemeris or with a missing\n"
 "        ephemeris file.\n"
 "\n"
@@ -3898,11 +3898,11 @@ static PyObject * pyswe_mooncross_ut FUNCARGS_KEYWDS
                                      &x2, &jd, &flags))
         return NULL;
     if ((res = swe_mooncross_ut(x2, jd, flags, err)) < jd)
-        return PyErr_Format(pyswe_Error, "swisseph.mooncross_ut: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.mooncross_ut: %s", err);
     return pyswe_result(Py_BuildValue("d", res), err);
 }
 
-/* swisseph.nod_aps */
+/* swisseph3.nod_aps */
 PyDoc_STRVAR(pyswe_nod_aps__doc__,
 "nod_aps($module, /, tjdet, planet, method=1, flags=258)\n"
 "--\n"
@@ -3921,13 +3921,13 @@ PyDoc_STRVAR(pyswe_nod_aps__doc__,
 "        Default: SEFLG_SWIEPH | SEFLG_SPEED (258).\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (xnasc, xndsc, xperi, xaphe), as for\n"
+"    swisseph3.Result: the tuple (xnasc, xndsc, xperi, xaphe), as for\n"
 "    nod_aps_ut().\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: as for nod_aps_ut().");
+"    swisseph3.Error: as for nod_aps_ut().");
 
 static PyObject * pyswe_nod_aps FUNCARGS_KEYWDS
 {
@@ -3940,14 +3940,14 @@ static PyObject * pyswe_nod_aps FUNCARGS_KEYWDS
         return NULL;
     ret = swe_nod_aps(jd, planet, flags, method, xasc, xdsc, xper, xaph, err);
     if (ret < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.nod_aps: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.nod_aps: %s", err);
     return pyswe_result(Py_BuildValue("(dddddd)(dddddd)(dddddd)(dddddd)", xasc[0],xasc[1],
         xasc[2],xasc[3],xasc[4],xasc[5],xdsc[0],xdsc[1],xdsc[2],xdsc[3],xdsc[4],
         xdsc[5],xper[0],xper[1],xper[2],xper[3],xper[4],xper[5],xaph[0],xaph[1],
         xaph[2],xaph[3],xaph[4],xaph[5]), err);
 }
 
-/* swisseph.nod_aps_ut */
+/* swisseph3.nod_aps_ut */
 PyDoc_STRVAR(pyswe_nod_aps_ut__doc__,
 "nod_aps_ut($module, /, tjdut, planet, method=1, flags=258)\n"
 "--\n"
@@ -3990,7 +3990,7 @@ PyDoc_STRVAR(pyswe_nod_aps_ut__doc__,
 "        Default: SEFLG_SWIEPH | SEFLG_SPEED (258).\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (xnasc, xndsc, xperi, xaphe), each a tuple\n"
+"    swisseph3.Result: the tuple (xnasc, xndsc, xperi, xaphe), each a tuple\n"
 "    of 6 float as in calc_ut(): longitude, latitude, distance in AU, and\n"
 "    their speeds (0 without SEFLG_SPEED).\n"
 "\n"
@@ -4004,7 +4004,7 @@ PyDoc_STRVAR(pyswe_nod_aps_ut__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: on a fatal error, e.g. for a lunar node or apogee\n"
+"    swisseph3.Error: on a fatal error, e.g. for a lunar node or apogee\n"
 "        SE_MEAN_NODE to SE_OSCU_APOG, a negative body number or a\n"
 "        fictitious body, for a date beyond the limits of the ephemeris, or\n"
 "        with a missing ephemeris file.\n"
@@ -4024,14 +4024,14 @@ static PyObject * pyswe_nod_aps_ut FUNCARGS_KEYWDS
         return NULL;
     ret = swe_nod_aps_ut(jd, planet, flags, method, xasc, xdsc, xper, xaph, err);
     if (ret < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.nod_aps_ut: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.nod_aps_ut: %s", err);
     return pyswe_result(Py_BuildValue("(dddddd)(dddddd)(dddddd)(dddddd)", xasc[0],xasc[1],
         xasc[2],xasc[3],xasc[4],xasc[5],xdsc[0],xdsc[1],xdsc[2],xdsc[3],xdsc[4],
         xdsc[5],xper[0],xper[1],xper[2],xper[3],xper[4],xper[5],xaph[0],xaph[1],
         xaph[2],xaph[3],xaph[4],xaph[5]), err);
 }
 
-/* swisseph.orbit_max_min_true_distance */
+/* swisseph3.orbit_max_min_true_distance */
 PyDoc_STRVAR(pyswe_orbit_max_min_true_distance__doc__,
 "orbit_max_min_true_distance($module, /, tjdet, planet, flags)\n"
 "--\n"
@@ -4056,7 +4056,7 @@ PyDoc_STRVAR(pyswe_orbit_max_min_true_distance__doc__,
 "        SEFLG_HELCTR for heliocentric distances.\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (dmax, dmin, dtrue), in AU\n"
+"    swisseph3.Result: the tuple (dmax, dmin, dtrue), in AU\n"
 "\n"
 "    - dmax (float): maximum distance;\n"
 "    - dmin (float): minimum distance;\n"
@@ -4067,7 +4067,7 @@ PyDoc_STRVAR(pyswe_orbit_max_min_true_distance__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: for a body without orbital elements (see\n"
+"    swisseph3.Error: for a body without orbital elements (see\n"
 "        get_orbital_elements()), or if a position cannot be computed.\n"
 "\n"
 "Example:\n"
@@ -4087,10 +4087,10 @@ static PyObject * pyswe_orbit_max_min_true_distance FUNCARGS_KEYWDS
     if (i == 0)
         return pyswe_result(Py_BuildValue("ddd", dmax, dmin, dtrue), err);
     return PyErr_Format(pyswe_Error,
-                        "swisseph.orbit_max_min_true_distance: %s", err);
+                        "swisseph3.orbit_max_min_true_distance: %s", err);
 }
 
-/* swisseph.pheno */
+/* swisseph3.pheno */
 PyDoc_STRVAR(pyswe_pheno__doc__,
 "pheno($module, /, tjdet, planet, flags=2)\n"
 "--\n"
@@ -4108,12 +4108,12 @@ PyDoc_STRVAR(pyswe_pheno__doc__,
 "    flags (int): bit flags, as for pheno_ut(). Default: SEFLG_SWIEPH (2).\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple attr of 20 float, as for pheno_ut().\n"
+"    swisseph3.Result: the tuple attr of 20 float, as for pheno_ut().\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: on an error, e.g. an illegal body number or a missing\n"
+"    swisseph3.Error: on an error, e.g. an illegal body number or a missing\n"
 "        ephemeris file.\n"
 "\n"
 "Example:\n"
@@ -4130,14 +4130,14 @@ static PyObject * pyswe_pheno FUNCARGS_KEYWDS
         return NULL;
     i = swe_pheno(jd, pl, flag, attr, err);
     if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.pheno: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.pheno: %s", err);
     return pyswe_result(Py_BuildValue("dddddddddddddddddddd", attr[0],attr[1],attr[2],
         attr[3],attr[4],attr[5],attr[6],attr[7],attr[8],attr[9],attr[10],
         attr[11],attr[12],attr[13],attr[14],attr[15],attr[16],attr[17],
         attr[18],attr[19]), err);
 }
 
-/* swisseph.pheno_ut */
+/* swisseph3.pheno_ut */
 PyDoc_STRVAR(pyswe_pheno_ut__doc__,
 "pheno_ut($module, /, tjdut, planet, flags=2)\n"
 "--\n"
@@ -4161,7 +4161,7 @@ PyDoc_STRVAR(pyswe_pheno_ut__doc__,
 "        Default: SEFLG_SWIEPH (2).\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple attr of 20 float:\n"
+"    swisseph3.Result: the tuple attr of 20 float:\n"
 "\n"
 "    - 0: phase angle (angle Earth-planet-Sun), degrees;\n"
 "    - 1: phase (illuminated fraction of the disc);\n"
@@ -4178,7 +4178,7 @@ PyDoc_STRVAR(pyswe_pheno_ut__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: on an error, e.g. an illegal body number or a missing\n"
+"    swisseph3.Error: on an error, e.g. an illegal body number or a missing\n"
 "        ephemeris file.\n"
 "\n"
 "Example:\n"
@@ -4196,14 +4196,14 @@ static PyObject * pyswe_pheno_ut FUNCARGS_KEYWDS
         return NULL;
     i = swe_pheno_ut(jd, pl, flag, attr, err);
     if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.pheno_ut: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.pheno_ut: %s", err);
     return pyswe_result(Py_BuildValue("dddddddddddddddddddd", attr[0],attr[1],attr[2],
         attr[3],attr[4],attr[5],attr[6],attr[7],attr[8],attr[9],attr[10],
         attr[11],attr[12],attr[13],attr[14],attr[15],attr[16],attr[17],
         attr[18],attr[19]), err);
 }
 
-/* swisseph.rad_midp */
+/* swisseph3.rad_midp */
 PyDoc_STRVAR(pyswe_rad_midp__doc__,
 "rad_midp($module, /, x, y)\n"
 "--\n"
@@ -4230,7 +4230,7 @@ static PyObject * pyswe_rad_midp FUNCARGS_KEYWDS
     return Py_BuildValue("d", swe_rad_midp(x, y));
 }
 
-/* swisseph.radnorm */
+/* swisseph3.radnorm */
 PyDoc_STRVAR(pyswe_radnorm__doc__,
 "radnorm($module, /, x)\n"
 "--\n"
@@ -4252,7 +4252,7 @@ static PyObject * pyswe_radnorm FUNCARGS_KEYWDS
     return Py_BuildValue("d", swe_radnorm(x));
 }
 
-/* swisseph.refrac */
+/* swisseph3.refrac */
 PyDoc_STRVAR(pyswe_refrac__doc__,
 "refrac($module, /, alt, atpress, attemp, flag)\n"
 "--\n"
@@ -4291,7 +4291,7 @@ static PyObject * pyswe_refrac FUNCARGS_KEYWDS
     return Py_BuildValue("d", swe_refrac(alt, press, temp, flag));
 }
 
-/* swisseph.refrac_extended */
+/* swisseph3.refrac_extended */
 PyDoc_STRVAR(pyswe_refrac_extended__doc__,
 "refrac_extended($module, /, alt, geoalt, atpress, attemp, lapserate, flag)\n"
 "--\n"
@@ -4347,7 +4347,7 @@ static PyObject * pyswe_refrac_extended FUNCARGS_KEYWDS
     return Py_BuildValue("d(dddd)", ret, dret[0], dret[1], dret[2], dret[3]);
 }
 
-/* swisseph.revjul */
+/* swisseph3.revjul */
 PyDoc_STRVAR(pyswe_revjul__doc__,
 "revjul($module, /, jd, cal=1)\n"
 "--\n"
@@ -4388,12 +4388,12 @@ static PyObject * pyswe_revjul FUNCARGS_KEYWDS
         return NULL;
     if (cal != SE_GREG_CAL && cal != SE_JUL_CAL)
         return PyErr_Format(PyExc_ValueError,
-                            "swisseph.revjul: invalid calendar (%d)", cal);
+                            "swisseph3.revjul: invalid calendar (%d)", cal);
     swe_revjul(jd, cal, &year, &month, &day, &hour);
     return Py_BuildValue("iiid", year, month, day, hour);
 }
 
-/* swisseph.rise_trans */
+/* swisseph3.rise_trans */
 PyDoc_STRVAR(pyswe_rise_trans__doc__,
 "rise_trans($module, /, tjdut, body, rsmi, geopos, atpress=0.0, attemp=0.0,\n"
 "           flags=2)\n"
@@ -4453,7 +4453,7 @@ PyDoc_STRVAR(pyswe_rise_trans__doc__,
 "        Default: SEFLG_SWIEPH (2).\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (res, tret)\n"
+"    swisseph3.Result: the tuple (res, tret)\n"
 "\n"
 "    - res (int): 0 if the event was found; -2 if a rising or setting was not\n"
 "      found because the body is circumpolar (then serr holds a message).\n"
@@ -4464,7 +4464,7 @@ PyDoc_STRVAR(pyswe_rise_trans__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: on an error, e.g. an unknown star or a missing\n"
+"    swisseph3.Error: on an error, e.g. an unknown star or a missing\n"
 "        ephemeris file.\n"
 "    TypeError: if body is neither an int nor a str, or geopos is not a\n"
 "        sequence of at least 3 numbers.\n"
@@ -4491,7 +4491,7 @@ static PyObject * pyswe_rise_trans FUNCARGS_KEYWDS
     i = py_obj2plstar(body, &pl, &star);
     if (i > 0) {
         PyErr_SetString(PyExc_TypeError,
-                        "swisseph.rise_trans: invalid body type");
+                        "swisseph3.rise_trans: invalid body type");
         return NULL;
     }
     if (star) {
@@ -4502,18 +4502,18 @@ static PyObject * pyswe_rise_trans FUNCARGS_KEYWDS
     i = py_seq2d(gp, 3, geopos, err);
     if (i > 0)
         return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                    "swisseph.rise_trans: geopos: %s", err);
+                                    "swisseph3.rise_trans: geopos: %s", err);
     /* set topo params */
     if (flag & SEFLG_TOPOCTR)
         swe_set_topo(geopos[0], geopos[1], geopos[2]);
     res = swe_rise_trans(jd, pl, st, flag, rsmi, geopos, press, temp, tret, err);
     if (res == -1)
-        return PyErr_Format(pyswe_Error, "swisseph.rise_trans: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.rise_trans: %s", err);
     return pyswe_result(Py_BuildValue("i(dddddddddd)", res,tret[0],tret[1],tret[2],
         tret[3],tret[4],tret[5],tret[6],tret[7],tret[8],tret[9]), err);
 }
 
-/* swisseph.rise_trans_true_hor */
+/* swisseph3.rise_trans_true_hor */
 PyDoc_STRVAR(pyswe_rise_trans_true_hor__doc__,
 "rise_trans_true_hor($module, /, tjdut, body, rsmi, geopos, atpress=0.0,\n"
 "                    attemp=0.0, horhgt=0.0, flags=2)\n"
@@ -4548,12 +4548,12 @@ PyDoc_STRVAR(pyswe_rise_trans_true_hor__doc__,
 "        Default: SEFLG_SWIEPH (2).\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (res, tret), as for rise_trans().\n"
+"    swisseph3.Result: the tuple (res, tret), as for rise_trans().\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: on an error, e.g. an unknown star, a height outside\n"
+"    swisseph3.Error: on an error, e.g. an unknown star, a height outside\n"
 "        -500 to 25000 m, or a missing ephemeris file.\n"
 "    TypeError: if body is neither an int nor a str, or geopos is not a\n"
 "        sequence of at least 3 numbers.\n"
@@ -4580,7 +4580,7 @@ static PyObject * pyswe_rise_trans_true_hor FUNCARGS_KEYWDS
     i = py_obj2plstar(body, &pl, &star);
     if (i > 0) {
         PyErr_SetString(PyExc_TypeError,
-                        "swisseph.rise_trans_true_hor: invalid body type");
+                        "swisseph3.rise_trans_true_hor: invalid body type");
         return NULL;
     }
     if (star) {
@@ -4591,7 +4591,7 @@ static PyObject * pyswe_rise_trans_true_hor FUNCARGS_KEYWDS
     i = py_seq2d(gp, 3, geopos, err);
     if (i > 0)
         return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                    "swisseph.rise_trans_true_hor: geopos: %s", err);
+                                    "swisseph3.rise_trans_true_hor: geopos: %s", err);
     /* set topo params */
     if (flag & SEFLG_TOPOCTR)
         swe_set_topo(geopos[0], geopos[1], geopos[2]);
@@ -4599,12 +4599,12 @@ static PyObject * pyswe_rise_trans_true_hor FUNCARGS_KEYWDS
                                 horhgt, tret, err);
     if (i == -1)
         return PyErr_Format(pyswe_Error,
-                            "swisseph.rise_trans_true_hor: %s", err);
+                            "swisseph3.rise_trans_true_hor: %s", err);
     return pyswe_result(Py_BuildValue("i(dddddddddd)", i,tret[0],tret[1],tret[2],tret[3],
                          tret[4],tret[5],tret[6],tret[7],tret[8],tret[9]), err);
 }
 
-/* swisseph.set_delta_t_userdef */
+/* swisseph3.set_delta_t_userdef */
 PyDoc_STRVAR(pyswe_set_delta_t_userdef__doc__,
 "set_delta_t_userdef($module, /, acc)\n"
 "--\n"
@@ -4638,7 +4638,7 @@ static PyObject * pyswe_set_delta_t_userdef FUNCARGS_KEYWDS
     Py_RETURN_NONE;
 }
 
-/* swisseph.set_ephe_path */
+/* swisseph3.set_ephe_path */
 PyDoc_STRVAR(pyswe_set_ephe_path__doc__,
 "set_ephe_path($module, /, path=None)\n"
 "--\n"
@@ -4684,7 +4684,7 @@ static PyObject * pyswe_set_ephe_path FUNCARGS_KEYWDS
     Py_RETURN_NONE;
 }
 
-/* swisseph.set_jpl_file */
+/* swisseph3.set_jpl_file */
 PyDoc_STRVAR(pyswe_set_jpl_file__doc__,
 "set_jpl_file($module, /, name)\n"
 "--\n"
@@ -4697,7 +4697,7 @@ PyDoc_STRVAR(pyswe_set_jpl_file__doc__,
 "(see set_ephe_path()).\n"
 "\n"
 "A name longer than 256 bytes is cut to 256 bytes; the error shows at the\n"
-"next calc() or calc_ut(), which then raises swisseph.Error.\n"
+"next calc() or calc_ut(), which then raises swisseph3.Error.\n"
 "\n"
 "Args:\n"
 "    name (str): file name of the JPL ephemeris, e.g. \"de431.eph\".\n"
@@ -4718,7 +4718,7 @@ static PyObject * pyswe_set_jpl_file FUNCARGS_KEYWDS
     Py_RETURN_NONE;
 }
 
-/* swisseph.set_lapse_rate */
+/* swisseph3.set_lapse_rate */
 PyDoc_STRVAR(pyswe_set_lapse_rate__doc__,
 "set_lapse_rate($module, /, lrate)\n"
 "--\n"
@@ -4751,7 +4751,7 @@ static PyObject * pyswe_set_lapse_rate FUNCARGS_KEYWDS
     Py_RETURN_NONE;
 }
 
-/* swisseph.set_sid_mode */
+/* swisseph3.set_sid_mode */
 PyDoc_STRVAR(pyswe_set_sid_mode__doc__,
 "set_sid_mode($module, /, mode, t0=0.0, ayan_t0=0.0)\n"
 "--\n"
@@ -4819,7 +4819,7 @@ static PyObject * pyswe_set_sid_mode FUNCARGS_KEYWDS
     Py_RETURN_NONE;
 }
 
-/* swisseph.set_tid_acc */
+/* swisseph3.set_tid_acc */
 PyDoc_STRVAR(pyswe_set_tid_acc__doc__,
 "set_tid_acc($module, /, acc)\n"
 "--\n"
@@ -4863,7 +4863,7 @@ static PyObject * pyswe_set_tid_acc FUNCARGS_KEYWDS
     Py_RETURN_NONE;
 }
 
-/* swisseph.set_topo */
+/* swisseph3.set_topo */
 PyDoc_STRVAR(pyswe_set_topo__doc__,
 "set_topo($module, /, lon, lat, alt=0.0)\n"
 "--\n"
@@ -4872,7 +4872,7 @@ PyDoc_STRVAR(pyswe_set_topo__doc__,
 "\n"
 "Call this function before calculating topocentric positions with the flag\n"
 "SEFLG_TOPOCTR, e.g. with calc_ut(); otherwise calc_ut() raises\n"
-"swisseph.Error. Longitude and latitude refer to the WGS84 ellipsoid, as\n"
+"swisseph3.Error. Longitude and latitude refer to the WGS84 ellipsoid, as\n"
 "GPS coordinates do. Neglecting the altitude can give an error of about\n"
 "2 arcsec for the Moon at an altitude of 3000 m.\n"
 "\n"
@@ -4912,7 +4912,7 @@ static PyObject * pyswe_set_topo FUNCARGS_KEYWDS
     Py_RETURN_NONE;
 }
 
-/* swisseph.sidtime */
+/* swisseph3.sidtime */
 PyDoc_STRVAR(pyswe_sidtime__doc__,
 "sidtime($module, /, tjdut)\n"
 "--\n"
@@ -4947,7 +4947,7 @@ static PyObject * pyswe_sidtime FUNCARGS_KEYWDS
     return Py_BuildValue("d", swe_sidtime(jd));
 }
 
-/* swisseph.sidtime0 */
+/* swisseph3.sidtime0 */
 PyDoc_STRVAR(pyswe_sidtime0__doc__,
 "sidtime0($module, /, tjdut, eps, nutation)\n"
 "--\n"
@@ -4984,7 +4984,7 @@ static PyObject * pyswe_sidtime0 FUNCARGS_KEYWDS
     return Py_BuildValue("d", swe_sidtime0(jd, obliquity, nutation));
 }
 
-/* swisseph.sol_eclipse_how */
+/* swisseph3.sol_eclipse_how */
 PyDoc_STRVAR(pyswe_sol_eclipse_how__doc__,
 "sol_eclipse_how($module, /, tjdut, geopos, flags=2)\n"
 "--\n"
@@ -5007,7 +5007,7 @@ PyDoc_STRVAR(pyswe_sol_eclipse_how__doc__,
 "        are ignored. Default: SEFLG_SWIEPH (2).\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (retflags, attr)\n"
+"    swisseph3.Result: the tuple (retflags, attr)\n"
 "\n"
 "    - retflags (int): 0 if no eclipse is visible at geopos (no eclipse, or the\n"
 "      Sun below the horizon); otherwise the local type SE_ECL_TOTAL,\n"
@@ -5041,7 +5041,7 @@ PyDoc_STRVAR(pyswe_sol_eclipse_how__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: on an error, e.g. a height outside -500 to 25000 m, or\n"
+"    swisseph3.Error: on an error, e.g. a height outside -500 to 25000 m, or\n"
 "        if the positions of Sun and Moon cannot be computed.\n"
 "    TypeError: if geopos is not a sequence of at least 3 numbers.\n"
 "\n"
@@ -5065,20 +5065,20 @@ static PyObject * pyswe_sol_eclipse_how FUNCARGS_KEYWDS
     i = py_seq2d(gp, 3, geopos, err);
     if (i > 0)
         return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                "swisseph.sol_eclipse_how: geopos: %s", err);
+                                "swisseph3.sol_eclipse_how: geopos: %s", err);
     /* set topo params */
     if (flag & SEFLG_TOPOCTR)
         swe_set_topo(geopos[0], geopos[1], geopos[2]);
     i = swe_sol_eclipse_how(jd, flag, geopos, attr, err);
     if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.sol_eclipse_how: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.sol_eclipse_how: %s", err);
     return pyswe_result(Py_BuildValue("i(dddddddddddddddddddd)", i,attr[0],attr[1],attr[2],
         attr[3],attr[4],attr[5],attr[6],attr[7],attr[8],attr[9],attr[10],
         attr[11],attr[12],attr[13],attr[14],attr[15],attr[16],attr[17],attr[18],
         attr[19]), err);
 }
 
-/* swisseph.sol_eclipse_when_glob */
+/* swisseph3.sol_eclipse_when_glob */
 PyDoc_STRVAR(pyswe_sol_eclipse_when_glob__doc__,
 "sol_eclipse_when_glob($module, /, tjdut, flags=2, ecltype=0, backwards=0)\n"
 "--\n"
@@ -5105,7 +5105,7 @@ PyDoc_STRVAR(pyswe_sol_eclipse_when_glob__doc__,
 "        backward. Default: 0.\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (retflags, tret)\n"
+"    swisseph3.Result: the tuple (retflags, tret)\n"
 "\n"
 "    - retflags (int): type of the eclipse found: SE_ECL_TOTAL, SE_ECL_ANNULAR,\n"
 "      SE_ECL_PARTIAL or SE_ECL_ANNULAR_TOTAL, combined with SE_ECL_CENTRAL or\n"
@@ -5128,7 +5128,7 @@ PyDoc_STRVAR(pyswe_sol_eclipse_when_glob__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: on an error, e.g. if the positions of Sun and Moon\n"
+"    swisseph3.Error: on an error, e.g. if the positions of Sun and Moon\n"
 "        cannot be computed, or for an eclipse type that does not exist:\n"
 "        SE_ECL_PARTIAL | SE_ECL_CENTRAL or\n"
 "        SE_ECL_ANNULAR_TOTAL | SE_ECL_NONCENTRAL.\n"
@@ -5149,12 +5149,12 @@ static PyObject * pyswe_sol_eclipse_when_glob FUNCARGS_KEYWDS
     res = swe_sol_eclipse_when_glob(jd, flag, ecltype, tret, backw, err);
     if (res < 0)
         return PyErr_Format(pyswe_Error,
-                            "swisseph.sol_eclipse_when_glob: %s", err);
+                            "swisseph3.sol_eclipse_when_glob: %s", err);
     return pyswe_result(Py_BuildValue("i(dddddddddd)", res,tret[0],tret[1],tret[2],tret[3],
         tret[4],tret[5],tret[6],tret[7],tret[8],tret[9]), err);
 }
 
-/* swisseph.sol_eclipse_when_loc */
+/* swisseph3.sol_eclipse_when_loc */
 PyDoc_STRVAR(pyswe_sol_eclipse_when_loc__doc__,
 "sol_eclipse_when_loc($module, /, tjdut, geopos, flags=2, backwards=0)\n"
 "--\n"
@@ -5176,7 +5176,7 @@ PyDoc_STRVAR(pyswe_sol_eclipse_when_loc__doc__,
 "        backward. Default: 0.\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (retflags, tret, attr)\n"
+"    swisseph3.Result: the tuple (retflags, tret, attr)\n"
 "\n"
 "    - retflags (int): the local type of the eclipse, SE_ECL_TOTAL,\n"
 "      SE_ECL_ANNULAR or SE_ECL_PARTIAL; SE_ECL_NONCENTRAL if the eclipse is not\n"
@@ -5203,7 +5203,7 @@ PyDoc_STRVAR(pyswe_sol_eclipse_when_loc__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: on an error, e.g. a height outside -500 to 25000 m, or\n"
+"    swisseph3.Error: on an error, e.g. a height outside -500 to 25000 m, or\n"
 "        if the positions of Sun and Moon cannot be computed.\n"
 "    TypeError: if geopos is not a sequence of at least 3 numbers.\n"
 "\n"
@@ -5227,14 +5227,14 @@ static PyObject * pyswe_sol_eclipse_when_loc FUNCARGS_KEYWDS
     i = py_seq2d(gp, 3, geopos, err);
     if (i > 0)
         return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                            "swisseph.sol_eclipse_when_loc: geopos: %s", err);
+                            "swisseph3.sol_eclipse_when_loc: geopos: %s", err);
     /* set topo params */
     if (flag & SEFLG_TOPOCTR)
         swe_set_topo(geopos[0], geopos[1], geopos[2]);
     i = swe_sol_eclipse_when_loc(jd, flag, geopos, tret, attr, backw, err);
     if (i < 0)
         return PyErr_Format(pyswe_Error,
-                            "swisseph.sol_eclipse_when_loc: %s", err);
+                            "swisseph3.sol_eclipse_when_loc: %s", err);
     return pyswe_result(Py_BuildValue("i(dddddddddd)(dddddddddddddddddddd)", i,
         tret[0],tret[1],tret[2],tret[3],tret[4],tret[5],tret[6],tret[7],
         tret[8],tret[9],attr[0],attr[1],attr[2],attr[3],attr[4],attr[5],
@@ -5242,7 +5242,7 @@ static PyObject * pyswe_sol_eclipse_when_loc FUNCARGS_KEYWDS
         attr[14],attr[15],attr[16],attr[17],attr[18],attr[19]), err);
 }
 
-/* swisseph.sol_eclipse_where */
+/* swisseph3.sol_eclipse_where */
 PyDoc_STRVAR(pyswe_sol_eclipse_where__doc__,
 "sol_eclipse_where($module, /, tjdut, flags=2)\n"
 "--\n"
@@ -5263,7 +5263,7 @@ PyDoc_STRVAR(pyswe_sol_eclipse_where__doc__,
 "        are ignored. Default: SEFLG_SWIEPH (2).\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (retflags, geopos, attr)\n"
+"    swisseph3.Result: the tuple (retflags, geopos, attr)\n"
 "\n"
 "    - retflags (int): type of the eclipse: SE_ECL_TOTAL, SE_ECL_ANNULAR or\n"
 "      SE_ECL_PARTIAL, combined with SE_ECL_CENTRAL or SE_ECL_NONCENTRAL; 0 if\n"
@@ -5279,7 +5279,7 @@ PyDoc_STRVAR(pyswe_sol_eclipse_where__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: if the positions of Sun and Moon cannot be computed.\n"
+"    swisseph3.Error: if the positions of Sun and Moon cannot be computed.\n"
 "\n"
 "Example:\n"
 "    >>> retflags, tret = swe.sol_eclipse_when_glob(2460310.5)\n"
@@ -5297,7 +5297,7 @@ static PyObject * pyswe_sol_eclipse_where FUNCARGS_KEYWDS
         return NULL;
     i = swe_sol_eclipse_where(jd, flag, geopos, attr, err);
     if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.sol_eclipse_where: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.sol_eclipse_where: %s", err);
     return pyswe_result(Py_BuildValue("i(dddddddddd)(dddddddddddddddddddd)",i,geopos[0],
         geopos[1],geopos[2],geopos[3],geopos[4],geopos[5],geopos[6],geopos[7],
         geopos[8],geopos[9],attr[0],attr[1],attr[2],attr[3],attr[4],attr[5],
@@ -5305,7 +5305,7 @@ static PyObject * pyswe_sol_eclipse_where FUNCARGS_KEYWDS
         attr[14],attr[15],attr[16],attr[17],attr[18],attr[19]), err);
 }
 
-/* swisseph.solcross */
+/* swisseph3.solcross */
 PyDoc_STRVAR(pyswe_solcross__doc__,
 "solcross($module, /, x2cross, tjdet, flags=2)\n"
 "--\n"
@@ -5323,12 +5323,12 @@ PyDoc_STRVAR(pyswe_solcross__doc__,
 "    flags (int): bit flags, as for solcross_ut(). Default: SEFLG_SWIEPH (2).\n"
 "\n"
 "Returns:\n"
-"    swisseph.FloatResult: Julian day number (TT) of the crossing.\n"
+"    swisseph3.FloatResult: Julian day number (TT) of the crossing.\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: if the position of the Sun cannot be computed, e.g.\n"
+"    swisseph3.Error: if the position of the Sun cannot be computed, e.g.\n"
 "        for a date beyond the limits of the ephemeris or with a missing\n"
 "        ephemeris file.");
 
@@ -5342,11 +5342,11 @@ static PyObject * pyswe_solcross FUNCARGS_KEYWDS
                                      &x2, &jd, &flags))
         return NULL;
     if ((res = swe_solcross(x2, jd, flags, err)) < jd)
-        return PyErr_Format(pyswe_Error, "swisseph.solcross: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.solcross: %s", err);
     return pyswe_result(Py_BuildValue("d", res), err);
 }
 
-/* swisseph.solcross_ut */
+/* swisseph3.solcross_ut */
 PyDoc_STRVAR(pyswe_solcross_ut__doc__,
 "solcross_ut($module, /, x2cross, tjdut, flags=2)\n"
 "--\n"
@@ -5373,12 +5373,12 @@ PyDoc_STRVAR(pyswe_solcross_ut__doc__,
 "        the equator). Default: SEFLG_SWIEPH (2).\n"
 "\n"
 "Returns:\n"
-"    swisseph.FloatResult: Julian day number (UT) of the crossing.\n"
+"    swisseph3.FloatResult: Julian day number (UT) of the crossing.\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: if the position of the Sun cannot be computed, e.g.\n"
+"    swisseph3.Error: if the position of the Sun cannot be computed, e.g.\n"
 "        for a date beyond the limits of the ephemeris or with a missing\n"
 "        ephemeris file.\n"
 "\n"
@@ -5396,11 +5396,11 @@ static PyObject * pyswe_solcross_ut FUNCARGS_KEYWDS
                                      &x2, &jd, &flags))
         return NULL;
     if ((res = swe_solcross_ut(x2, jd, flags, err)) < jd)
-        return PyErr_Format(pyswe_Error, "swisseph.solcross_ut: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.solcross_ut: %s", err);
     return pyswe_result(Py_BuildValue("d", res), err);
 }
 
-/* swisseph.split_deg */
+/* swisseph3.split_deg */
 PyDoc_STRVAR(pyswe_split_deg__doc__,
 "split_deg($module, /, degree, roundflag)\n"
 "--\n"
@@ -5465,7 +5465,7 @@ static PyObject * pyswe_split_deg FUNCARGS_KEYWDS
     return Py_BuildValue("iiidi", deg, min, sec, secfr, sign);
 }
 
-/* swisseph.time_equ */
+/* swisseph3.time_equ */
 PyDoc_STRVAR(pyswe_time_equ__doc__,
 "time_equ($module, /, tjdut)\n"
 "--\n"
@@ -5484,13 +5484,13 @@ PyDoc_STRVAR(pyswe_time_equ__doc__,
 "    tjdut (float): Julian day number, Universal Time.\n"
 "\n"
 "Returns:\n"
-"    swisseph.FloatResult: the equation of time E = LAT - LMT, in days (a float;\n"
-"    multiply by 1440 for minutes).\n"
+"    swisseph3.FloatResult: the equation of time E = LAT - LMT, in days (a\n"
+"    float; multiply by 1440 for minutes).\n"
 "    The attribute serr of the result holds a warning, or \"\" if there is\n"
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: if the position of the Sun cannot be computed, e.g.\n"
+"    swisseph3.Error: if the position of the Sun cannot be computed, e.g.\n"
 "        for a date outside 1200 to 2400 without ephemeris files.\n"
 "\n"
 "Example:\n"
@@ -5507,11 +5507,11 @@ static PyObject * pyswe_time_equ FUNCARGS_KEYWDS
         return NULL;
     i = swe_time_equ(jd, &ret, err);
     if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph.time_equ: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.time_equ: %s", err);
     return pyswe_result(Py_BuildValue("d", ret), err);
 }
 
-/* swisseph.utc_time_zone */
+/* swisseph3.utc_time_zone */
 PyDoc_STRVAR(pyswe_utc_time_zone__doc__,
 "utc_time_zone($module, /, year, month, day, hour, minutes, seconds, offset)\n"
 "--\n"
@@ -5561,7 +5561,7 @@ static PyObject * pyswe_utc_time_zone FUNCARGS_KEYWDS
     return Py_BuildValue("iiiiid", y2, m2, d2, h2, mi2, s2);
 }
 
-/* swisseph.utc_to_jd */
+/* swisseph3.utc_to_jd */
 PyDoc_STRVAR(pyswe_utc_to_jd__doc__,
 "utc_to_jd($module, /, year, month, day, hour, minutes, seconds, cal=1)\n"
 "--\n"
@@ -5600,7 +5600,7 @@ PyDoc_STRVAR(pyswe_utc_to_jd__doc__,
 "        SE_JUL_CAL (0) for the Julian calendar. Default: SE_GREG_CAL (1).\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (jdet, jdut)\n"
+"    swisseph3.Result: the tuple (jdet, jdut)\n"
 "\n"
 "    - jdet (float): Julian day number, Terrestrial Time (TT);\n"
 "    - jdut (float): Julian day number, Universal Time (UT1).\n"
@@ -5610,7 +5610,7 @@ PyDoc_STRVAR(pyswe_utc_to_jd__doc__,
 "\n"
 "Raises:\n"
 "    ValueError: if cal is not SE_GREG_CAL or SE_JUL_CAL.\n"
-"    swisseph.Error: if the date or time is illegal, e.g. 30 February, hour\n"
+"    swisseph3.Error: if the date or time is illegal, e.g. 30 February, hour\n"
 "        24, or second 60 where no leap second was inserted.\n"
 "\n"
 "Example:\n"
@@ -5631,14 +5631,14 @@ static PyObject * pyswe_utc_to_jd FUNCARGS_KEYWDS
         return NULL;
     if (flg != SE_GREG_CAL && flg != SE_JUL_CAL)
         return PyErr_Format(PyExc_ValueError,
-                            "swisseph.utc_to_jd: invalid calendar (%d)", flg);
+                            "swisseph3.utc_to_jd: invalid calendar (%d)", flg);
     i = swe_utc_to_jd(y, m, d, h, mi, s, flg, dret, err);
     if (i != 0)
-        return PyErr_Format(pyswe_Error, "swisseph.utc_to_jd: %s", err);
+        return PyErr_Format(pyswe_Error, "swisseph3.utc_to_jd: %s", err);
     return pyswe_result(Py_BuildValue("dd", dret[0], dret[1]), err);
 }
 
-/* swisseph.vis_limit_mag */
+/* swisseph3.vis_limit_mag */
 PyDoc_STRVAR(pyswe_vis_limit_mag__doc__,
 "vis_limit_mag($module, /, tjdut, geopos, atmo, observer, objname, flags)\n"
 "--\n"
@@ -5663,7 +5663,7 @@ PyDoc_STRVAR(pyswe_vis_limit_mag__doc__,
 "    flags (int): bit flags, as for heliacal_ut().\n"
 "\n"
 "Returns:\n"
-"    swisseph.Result: the tuple (res, dret)\n"
+"    swisseph3.Result: the tuple (res, dret)\n"
 "\n"
 "    - res (int): -2 if the object is below the horizon (then dret[0] is -100\n"
 "      and serr holds a message); otherwise 0 for photopic vision, or a\n"
@@ -5687,7 +5687,7 @@ PyDoc_STRVAR(pyswe_vis_limit_mag__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph.Error: on an error, e.g. objname \"sun\" or an unknown star.\n"
+"    swisseph3.Error: on an error, e.g. objname \"sun\" or an unknown star.\n"
 "    TypeError: if geopos, atmo or observer is not a sequence of at least 3,\n"
 "        4 or 6 numbers.\n"
 "\n"
@@ -5715,17 +5715,17 @@ static PyObject * pyswe_vis_limit_mag FUNCARGS_KEYWDS
     i = py_seq2d(o1, 3, geopos, err);
     if (i > 0)
         return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                    "swisseph.vis_limit_mag: geopos: %s", err);
+                                    "swisseph3.vis_limit_mag: geopos: %s", err);
     /* extract atmo */
     i = py_seq2d(o2, 4, atmo, err);
     if (i > 0)
         return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                    "swisseph.vis_limit_mag: atmo: %s", err);
+                                    "swisseph3.vis_limit_mag: atmo: %s", err);
     /* extract observer */
     i = py_seq2d(o3, 6, observ, err);
     if (i > 0)
         return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                "swisseph.vis_limit_mag: observer: %s", err);
+                                "swisseph3.vis_limit_mag: observer: %s", err);
     /* the C function may change the object name (swe_vis_limit_mag()
      * lowercases it); never let it write into the Python string */
     strncpy(objname, obj, sizeof(objname) - 1);
@@ -5737,7 +5737,7 @@ static PyObject * pyswe_vis_limit_mag FUNCARGS_KEYWDS
         return pyswe_result(Py_BuildValue("i(dddddddddd)", (int) dres,dret[0],dret[1],dret[2],
                              dret[3],dret[4],dret[5],dret[6],
                              dret[7],dret[8],dret[9]), err);
-    return PyErr_Format(pyswe_Error, "swisseph.vis_limit_mag: %s", err);
+    return PyErr_Format(pyswe_Error, "swisseph3.vis_limit_mag: %s", err);
 }
 
 
@@ -5974,14 +5974,14 @@ PyDoc_STRVAR(pyswe_module_documentation,
 struct PyModuleDef pyswe_module =
 {
     PyModuleDef_HEAD_INIT,
-    "swisseph", /* module name */
+    "swisseph3", /* module name */
     pyswe_module_documentation, /* module docstring */
     -1, /* size of per-interpreter state of the module,
         or -1 if the module keeps state in global variables. */
     pyswe_methods
 };
 
-PyMODINIT_FUNC PyInit_swisseph(void)
+PyMODINIT_FUNC PyInit_swisseph3(void)
 {
     PyObject *m;
     char buf[256]; /* for swe_version */
@@ -5990,10 +5990,10 @@ PyMODINIT_FUNC PyInit_swisseph(void)
 
     m = PyModule_Create(&pyswe_module);
     if (m == NULL)
-        Py_FatalError("Can't create module swisseph!");
+        Py_FatalError("Can't create module swisseph3!");
 
     /* Initialize exception */
-    pyswe_Error = PyErr_NewException("swisseph.Error", NULL, NULL);
+    pyswe_Error = PyErr_NewException("swisseph3.Error", NULL, NULL);
     Py_INCREF(pyswe_Error);
     PyModule_AddObject(m, "Error", pyswe_Error);
 
@@ -6007,7 +6007,7 @@ PyMODINIT_FUNC PyInit_swisseph(void)
         "Float result of a function, with the attribute serr: the warning"
         " text of the C function, or an empty string.");
     if (pyswe_Result == NULL || pyswe_FloatResult == NULL)
-        Py_FatalError("Can't create result types of module swisseph!");
+        Py_FatalError("Can't create result types of module swisseph3!");
     Py_INCREF(pyswe_Result);
     PyModule_AddObject(m, "Result", pyswe_Result);
     Py_INCREF(pyswe_FloatResult);
@@ -6382,7 +6382,7 @@ PyMODINIT_FUNC PyInit_swisseph(void)
     PyModule_AddStringConstant(m, "version", swe_version(buf));
 
     if (PyErr_Occurred())
-        Py_FatalError("Can't initialize module swisseph!");
+        Py_FatalError("Can't initialize module swisseph3!");
 
 #if PYSWE_AUTO_SET_EPHE_PATH
     /* initialization without a path (SE3 manual 2.2): the environment

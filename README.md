@@ -20,14 +20,10 @@ pip install pyswisseph3
 ```
 
 ```python
-import swisseph as swe
+import swisseph3 as swe
 ```
 
-The module is called `swisseph`, as in pyswisseph and pysweph. Uninstall those packages first, so that only one `swisseph` module is installed:
-
-```
-pip uninstall pyswisseph pysweph
-```
+The module is called `swisseph3`. pyswisseph and pysweph install a module called `swisseph`, so they can stay installed beside pyswisseph3. A program written for them uses pyswisseph3 when its import line is changed from `import swisseph as swe` to `import swisseph3 as swe`; the other differences are listed in the quickstart of the documentation.
 
 Constants have the names of the Swiss Ephemeris C library, as in the Swiss Ephemeris manual, e.g. `swe.SE_SUN`, `swe.SEFLG_SPEED`, `swe.SE_GREG_CAL`. The shorter names of pyswisseph (`swe.SUN`, `swe.FLG_SPEED`, `swe.GREG_CAL`) remain available for compatibility.
 

@@ -14,7 +14,7 @@ license = { file = "LICENSE" }
 requires-python = ">=3.8"
 authors = [{ name = "Astrodienst AG" }]
 maintainers = [{ name = "Astrodienst AG" }]
-keywords = ["Swiss Ephemeris", "swisseph", "ephemeris", "astronomy", "astrology"]
+keywords = ["Swiss Ephemeris", "swisseph3", "ephemeris", "astronomy", "astrology"]
 # the classifiers of pyswisseph (Stanislas Marquis), with the Python versions
 # tested: 3.8 to 3.13 on Linux, 3.14 on macOS and Windows
 classifiers = [
@@ -43,5 +43,5 @@ Issues = "https://github.com/aloistr/pyswisseph3/issues"
 "Swiss Ephemeris" = "https://www.astro.com/swisseph/"
 
 [tool.setuptools]
-# no Python package: the distribution holds only the extension module swisseph
+# no Python package: the distribution holds only the extension module swisseph3
 packages = []

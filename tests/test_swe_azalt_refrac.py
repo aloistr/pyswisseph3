@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
-import swisseph as swe
+import swisseph3 as swe
 import unittest
 
 geo = (12.1, 49.0, 330)

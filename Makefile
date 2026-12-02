@@ -7,7 +7,7 @@ PYTHON := python3
 
 .PHONY: build test sdist wheel docs clean
 
-# build the module in place (swisseph.*.so next to setup.py)
+# build the module in place (swisseph3.*.so next to setup.py)
 build:
 	$(PYTHON) setup.py build_ext --inplace
 
@@ -27,4 +27,4 @@ docs: build
 	$(PYTHON) -m sphinx -b html docs build/docs
 
 clean:
-	rm -rf build dist *.egg-info swisseph*.so
+	rm -rf build dist *.egg-info swisseph3*.so

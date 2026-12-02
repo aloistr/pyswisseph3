@@ -2,8 +2,9 @@
 
 `tests/setest_values.py` holds inputs and expected results for the tests.
 They are taken from `t.exp`, the expectation file of setest, the test
-program of Swiss Ephemeris 3 (`setest/` in the SE3 sources, by Dieter Koch
-and Ruediger Plantiko, maintained by Alois Treindl).
+program of Swiss Ephemeris 3 (`setest/` in the SE3 sources; developed in
+cooperation with Rüdiger Plantiko, by Dieter Koch; maintained by Alois
+Treindl since July 2021).
 
 `make_setest_values.py` selects a few iterations of each table test case of
 setest (suites 1 - 17) that run with the data compiled into the library:

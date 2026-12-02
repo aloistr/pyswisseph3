@@ -14,7 +14,7 @@
  *  pyswisseph3: Python extension to Swiss Ephemeris 3
  *  Repository: https://github.com/aloistr/pyswisseph3
  *
- *  Based on pyswisseph by Stanislas Marquis,
+ *  Based on pyswisseph version 2.10.03.2 by Stanislas Marquis,
  *  https://github.com/astrorigin/pyswisseph
  *  Copyright (c) 2007-2023 Stanislas Marquis
  *  Stanislas Marquis keeps the copyright on his work.

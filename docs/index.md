@@ -13,8 +13,3 @@ released yet; this is version 0.1.0.
 quickstart
 api
 ```
-
-## Credits
-
-Based on pyswisseph version 2.10.03.2 by Stanislas Marquis,
-<https://github.com/astrorigin/pyswisseph>

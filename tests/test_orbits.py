@@ -5,17 +5,19 @@ import swisseph3 as swe
 import unittest
 
 from tests import setest_values as V
-from tests.helpers import SweTestCase
+from tests.helpers import NUM_SPEED_TOL, SweTestCase
 
 
 class TestOrbits(SweTestCase):
 
     def check_nod_aps(self, res, case):
-        nasc, ndsc, peri, aphe = res
-        self.assertClose(nasc, case['xxnasc'], 'ascending node')
-        self.assertClose(ndsc, case['xxndsc'], 'descending node')
-        self.assertClose(peri, case['xxperi'], 'perihelion')
-        self.assertClose(aphe, case['xxaphe'], 'aphelion')
+        for x, key, msg in zip(res, ('xxnasc', 'xxndsc', 'xxperi', 'xxaphe'),
+                               ('ascending node', 'descending node',
+                                'perihelion', 'aphelion')):
+            # positions strictly, speeds (numerical differences) with
+            # NUM_SPEED_TOL
+            self.assertClose(x[:3], case[key][:3], msg)
+            self.assertClose(x[3:], case[key][3:], msg + ' speed', NUM_SPEED_TOL)
         self.assertEqual(res.serr, case['serr'])
 
     def test_nod_aps(self):

@@ -36,6 +36,8 @@ jobs:
     name: Wheels on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
+      # one failing machine does not cancel the others
+      fail-fast: false
       matrix:
         # Linux x86_64 and aarch64, Windows AMD64 and ARM64,
         # macOS Intel (macos-15-intel) and Apple Silicon (macos-15)

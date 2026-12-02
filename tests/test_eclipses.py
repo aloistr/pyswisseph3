@@ -5,7 +5,7 @@ import swisseph3 as swe
 import unittest
 
 from tests import setest_values as V
-from tests.helpers import SweTestCase
+from tests.helpers import ATTR_AT_MAX_TOL, ABS_TOL, SweTestCase
 
 
 def geopos(case):
@@ -19,9 +19,9 @@ def body(case):
 
 class TestEclipses(SweTestCase):
 
-    def check(self, actual, expected, msg):
+    def check(self, actual, expected, msg, abs_tol=ABS_TOL):
         # setest stores only the elements the C function documents
-        self.assertClose(actual[:len(expected)], expected, msg)
+        self.assertClose(actual[:len(expected)], expected, msg, abs_tol)
 
     def test_sol_eclipse_when_glob(self):
         for case in V.SOL_ECLIPSE_WHEN_GLOB:
@@ -46,7 +46,7 @@ class TestEclipses(SweTestCase):
                     case['jd'], geopos(case), case['iephe'], case['backward'])
                 self.assertEqual(rc, case['rc'])
                 self.check(tret, case['xxtret'], 'tret')
-                self.check(attr, case['xxattr'], 'attr')
+                self.check(attr, case['xxattr'], 'attr', ATTR_AT_MAX_TOL)
 
     def test_sol_eclipse_how(self):
         for case in V.SOL_ECLIPSE_HOW:
@@ -79,7 +79,7 @@ class TestEclipses(SweTestCase):
                 self.check(tret, case['xxtret'], 'tret')
                 # attr[10] (saros member number) is not set for occultations;
                 # setest's value is left over from an earlier call
-                self.check(attr, case['xxattr'][:10], 'attr')
+                self.check(attr, case['xxattr'][:10], 'attr', ATTR_AT_MAX_TOL)
 
     def test_lun_eclipse_when(self):
         for case in V.LUN_ECLIPSE_WHEN:
@@ -96,7 +96,7 @@ class TestEclipses(SweTestCase):
                     case['jd'], geopos(case), case['iephe'], case['backward'])
                 self.assertEqual(rc, case['rc'])
                 self.check(tret, case['xxtret'], 'tret')
-                self.check(attr, case['xxattr'], 'attr')
+                self.check(attr, case['xxattr'], 'attr', ATTR_AT_MAX_TOL)
 
     def test_lun_eclipse_how(self):
         for case in V.LUN_ECLIPSE_HOW:

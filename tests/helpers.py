@@ -13,6 +13,16 @@ import swisseph3 as swe
 ABS_TOL = 3e-8
 REL_TOL = 1e-12
 
+# Values the library computes at a maximum it has searched (local eclipses
+# and occultations) change by up to 1.4e-6 (solar eclipse) and 3.1e-5
+# (occultation) when the maximum moves by 1e-9 days (measured on as80,
+# 2026-11-30); other processors and compilers move it by such amounts
+# (Linux aarch64 on GitHub, 2026-12-02: up to 3.3e-7).
+ATTR_AT_MAX_TOL = 5e-5
+# Speeds from numerical differences (osculating nodes and apsides of
+# nod_aps): Linux aarch64 differed by 4.6e-8 (2026-12-02).
+NUM_SPEED_TOL = 1e-7
+
 
 class SweTestCase(unittest.TestCase):
     """unittest.TestCase with a comparison of numbers and tuples of numbers,
@@ -25,14 +35,14 @@ class SweTestCase(unittest.TestCase):
         swe.set_lapse_rate(0.0065)
         swe.set_topo(0, 0, 0)
 
-    def assertClose(self, actual, expected, msg=None):
+    def assertClose(self, actual, expected, msg=None, abs_tol=ABS_TOL):
         """Compare numbers, or sequences of numbers of the same length."""
         if isinstance(expected, (tuple, list)):
             self.assertEqual(len(actual), len(expected), msg)
             for i, (a, e) in enumerate(zip(actual, expected)):
-                self.assertClose(a, e, '%s[%d]' % (msg or '', i))
+                self.assertClose(a, e, '%s[%d]' % (msg or '', i), abs_tol)
             return
-        if not math.isclose(actual, expected, rel_tol=REL_TOL, abs_tol=ABS_TOL):
+        if not math.isclose(actual, expected, rel_tol=REL_TOL, abs_tol=abs_tol):
             self.fail('%s: %r != %r (difference %.3g)'
                       % (msg or 'value', actual, expected, actual - expected))
 

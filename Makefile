@@ -11,7 +11,7 @@ PYTHON := python3
 build:
 	$(PYTHON) setup.py build_ext --inplace
 
-# run the tests; tests/__init__.py sets SE_EPHE_PATH to libswe/ephe
+# run the tests; tests/__init__.py sets SE_EPHE_PATH to tests/ (sefstars.txt)
 test: build
 	$(PYTHON) -m unittest discover -s tests -t .
 

@@ -2,7 +2,7 @@
 # extension module and takes the version from PYSWE3_RELEASE in pyswisseph3.c.
 
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -10,20 +10,21 @@ name = "pyswisseph3"
 description = "Official Python wrapper for Swiss Ephemeris 3, maintained by Astrodienst"
 dynamic = ["version"]
 readme = "README.md"
-license = { file = "LICENSE" }
-requires-python = ">=3.8"
+# the license as in Swiss Ephemeris 3: only the file LICENSE, no SPDX expression
+# (license-files needs setuptools >= 77, which needs Python >= 3.9)
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
 authors = [{ name = "Astrodienst AG" }]
 maintainers = [{ name = "Astrodienst AG" }]
 keywords = ["Swiss Ephemeris", "swisseph3", "ephemeris", "astronomy", "astrology"]
 # the classifiers of pyswisseph (Stanislas Marquis), with the Python versions
-# tested: 3.8 to 3.13 on Linux, 3.14 on macOS and Windows
+# tested: 3.9 to 3.13 on Linux, 3.14 on macOS and Windows
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "Intended Audience :: Religion",
     "Programming Language :: C",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.8",
     "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",

@@ -128,9 +128,12 @@ int py_obj2plstar(PyObject* body, int* pl, char** star)
     *star = NULL;
     if (PyLong_CheckExact(body)) /* long -> planet */
         *pl = (int) PyLong_AsLong(body);
-    else if (PyUnicode_CheckExact(body)) /* unicode -> fixed star */
+    else if (PyUnicode_CheckExact(body)) { /* unicode -> fixed star */
+        /* -1, not 0 = SE_SUN: swe_rise_trans() takes a star with ipl 0
+         * and a twilight bit for the Sun (swecl.c, SE3 2026-12-02) */
+        *pl = -1;
         *star = (char*) PyUnicode_AsUTF8(body);
-    else
+    } else
         return 1;
     return 0;
 }

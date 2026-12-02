@@ -1,0 +1,3 @@
+[submodule "libswe"]
+	path = libswe
+	url = https://github.com/aloistr/swisseph3.git

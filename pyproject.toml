@@ -46,3 +46,11 @@ Issues = "https://github.com/aloistr/pyswisseph3/issues"
 [tool.setuptools]
 # no Python package: the distribution holds only the extension module swisseph3
 packages = []
+
+[tool.cibuildwheel]
+# Python versions come from requires-python (3.9 and newer). Free-threaded
+# builds (3.14t) are skipped: the module is not tested without the GIL.
+skip = "cp3??t-*"
+# each wheel is tested with the tests of the source tree; cibuildwheel runs
+# them outside the source tree, from a temporary directory
+test-command = "python -m unittest discover -s {project}/tests -t {project}"

@@ -19,6 +19,8 @@ pyswisseph3 gives Python programs access to the Swiss Ephemeris 3 C library.
 pip install pyswisseph3
 ```
 
+pyswisseph3 needs Python 3.9 or newer.
+
 ```python
 import swisseph3 as swe
 ```

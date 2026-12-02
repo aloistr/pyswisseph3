@@ -13,6 +13,8 @@ After the release it is installed with:
 pip install pyswisseph3
 ```
 
+pyswisseph3 needs Python 3.9 or newer.
+
 The module is called `swisseph3`. pyswisseph and pysweph install a
 module called `swisseph`, so they can stay installed beside pyswisseph3.
 A program written for them uses pyswisseph3 when its import line
@@ -185,13 +187,19 @@ print(res.serr)                          # within polar circle, switched to Porp
   still exists for old programs, but equals `SEFLG_SWIEPH`;
   `TIDAL_MOSEPH`, `FNAME_DFT2` and `SIMULATE_VICTORVB` are gone.
 - `vis_limit_mag()` returns its result code as an int (pyswisseph: float).
+- **Invalid body arguments** give a clear error: a body number outside the
+  range of a C int raises `OverflowError`, a star name that cannot be
+  encoded in UTF-8 raises `UnicodeEncodeError`; pyswisseph raised
+  `SystemError`.
 - Bugs of pyswisseph are fixed, among them: `mooncross_node_ut()` returned
   Terrestrial Time instead of Universal Time; `lun_eclipse_when_loc()`
   returned wrong values in `attr[11]` to `attr[19]`;
   `lun_occult_when_loc()` limited `attr[0]` and `attr[2]` to 1; `d2l()`
   was wrong for negative numbers; `houses()` with `b'g'` returned only 13
   of the Gauquelin values; `vis_limit_mag()` changed the string passed to
-  it.
+  it; `rise_trans()` and `rise_trans_true_hor()` of a fixed star with a
+  twilight bit (e.g. `SE_BIT_CIVIL_TWILIGHT`) gave the time for the Sun's
+  twilight horizon instead of the star's rising or setting.
 - Versions: `swe.__release__` is the version of pyswisseph3,
   `swe.version` the version of the Swiss Ephemeris library (3.00.00).
 

@@ -102,6 +102,35 @@ class TestArgumentErrors(SweTestCase):
         with self.assertRaises(TypeError):
             swe.rise_trans(JD, b'Sirius', swe.SE_CALC_RISE, GEOPOS)
 
+    def test_body_number_out_of_range(self):
+        # a body number outside the range of a C int; the C function is
+        # not called
+        for ipl in (2**31, -2**31 - 1, 2**70):
+            with self.subTest(ipl=ipl):
+                with self.assertRaises(OverflowError) as cm:
+                    swe.rise_trans(JD, ipl, swe.SE_CALC_RISE, GEOPOS)
+                self.assertEqual(str(cm.exception),
+                    'swisseph3.rise_trans: body number out of range')
+                with self.assertRaises(OverflowError):
+                    swe.lun_occult_where(JD, ipl)
+
+    def test_body_name_not_utf8(self):
+        # a str that cannot be encoded in UTF-8 (a lone surrogate)
+        with self.assertRaises(UnicodeEncodeError):
+            swe.rise_trans(JD, '\ud800', swe.SE_CALC_RISE, GEOPOS)
+        with self.assertRaises(UnicodeEncodeError):
+            swe.gauquelin_sector(JD, '\ud800', 0, GEOPOS)
+
+    def test_sequence_item_error(self):
+        # an exception raised while reading a sequence item is passed on
+        class BadSeq:
+            def __len__(self):
+                return 3
+            def __getitem__(self, i):
+                raise RuntimeError('item error')
+        with self.assertRaises(RuntimeError):
+            swe.sol_eclipse_how(JD, BadSeq())
+
 
 if __name__ == '__main__':
     unittest.main()

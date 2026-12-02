@@ -27,22 +27,33 @@
 #define PYSWE3_RELEASE          "0.1.0"
 #define PYSWE3_DATE             20261129
 
-/* Wether to automaticly set ephemeris path on module import */
-#ifndef PYSWE_AUTO_SET_EPHE_PATH
-#define PYSWE_AUTO_SET_EPHE_PATH    1
-#endif
-
-/* Dont modify below */
-
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
 #include <swephexp.h>
 
-/* Macros */
+/* Parameter lists of the wrapper functions: METH_NOARGS and
+ * METH_VARARGS|METH_KEYWORDS. The docgen tools find the wrappers by these
+ * names. */
 #define FUNCARGS_SELF       (PyObject *self)
 #define FUNCARGS_KEYWDS     (PyObject *self, PyObject *args, PyObject *kwds)
-#define PyModule_AddFloatConstant(m, nam, d) \
-        PyModule_AddObject(m, nam, Py_BuildValue("d", d))
+
+/* Size of a buffer for a fixed star name, which the library may overwrite
+ * with the full name ("name,nomenclature"). */
+#define PYSWE_STARBUF       (SE_MAX_STNAME * 2 + 1)
+
+/* Module constant of type float */
+static int pyswe_add_float(PyObject *m, const char *name, double value)
+{
+    PyObject *f = PyFloat_FromDouble(value);
+    if (f == NULL)
+        return -1;
+    if (PyModule_AddObject(m, name, f) < 0) {
+        Py_DECREF(f);
+        return -1;
+    }
+    return 0;
+}
+
 /* Add a constant under its pyswisseph name and under its C name, e.g.
  * PYSWE_INT(m, "SUN", SE_SUN) adds swisseph3.SUN and swisseph3.SE_SUN.
  * The pyswisseph names are kept for compatibility; documentation uses the
@@ -52,90 +63,98 @@
         (PyModule_AddIntConstant(m, nam, cname), \
          PyModule_AddIntConstant(m, #cname, cname))
 #define PYSWE_FLOAT(m, nam, cname) \
-        (PyModule_AddFloatConstant(m, nam, cname), \
-         PyModule_AddFloatConstant(m, #cname, cname))
+        (pyswe_add_float(m, nam, cname), \
+         pyswe_add_float(m, #cname, cname))
 #define PYSWE_STR(m, nam, cname) \
         (PyModule_AddStringConstant(m, nam, cname), \
          PyModule_AddStringConstant(m, #cname, cname))
 
-/* Helper functions */
-
-/* Take a sequence and extract double
- * Return > 0 on error:
- *  1 (not a seq)
- *  2 (bad seq length)
- *  3 (bad item type)
- * => must raise TypeError
- * Return 4 if an exception is already raised (overflow)
- */
-int py_seq2d(PyObject* seq, int len, double* res, char err[128])
+/* Raise TypeError for the sequence argument arg of the function fn:
+ * "swisseph3.<fn>: <arg>: <reason>". Returns -1. */
+static int pyswe_seq_error(const char *fn, const char *arg, const char *why)
 {
-    int i;
-    PyObject* o;
-    /* check it is a sequence */
-    if (!PySequence_Check(seq)) {
-        memset(err, 0, sizeof(char) * 128);
-        strncpy(err, "is not a sequence object", 127);
-        return 1;
+    PyErr_Format(PyExc_TypeError, "swisseph3.%s: %s: %s", fn, arg, why);
+    return -1;
+}
+
+/* Read the first n items of the sequence obj, the argument arg of the
+ * function fn, into v (geopos, atmo, observer, coordinates). Each item
+ * must be a float or an int; further items are ignored. Returns 0, or -1
+ * with an exception set: TypeError for a wrong argument, or the exception
+ * of a failed conversion (OverflowError for a huge int).
+ */
+static int pyswe_doubles(PyObject *obj, int n, double *v,
+    const char *fn, const char *arg)
+{
+    char why[64];
+    PyObject *item;
+    int k;
+    if (!PySequence_Check(obj))
+        return pyswe_seq_error(fn, arg, "is not a sequence object");
+    if (PySequence_Length(obj) < n) {
+        snprintf(why, sizeof why, "is not a sequence of length >= %d", n);
+        return pyswe_seq_error(fn, arg, why);
     }
-    /* check sequence length */
-    if (PySequence_Length(seq) < len) {
-        memset(err, 0, sizeof(char) * 128);
-        snprintf(err, 127, "is not a sequence of length >= %d", len);
-        return 2;
-    }
-    for (i = 0; i < len; ++i) {
-        /* check there are numbers */
-        o = PySequence_ITEM(seq, i);
-        if (!PyNumber_Check(o)) {
-            memset(err, 0, sizeof(char) * 128);
-            snprintf(err, 127, "item %d is not a number", i);
-            Py_DECREF(o);
-            return 3;
+    for (k = 0; k < n; k++) {
+        item = PySequence_GetItem(obj, k);
+        if (item == NULL)
+            return -1;
+        if (PyFloat_Check(item))
+            v[k] = PyFloat_AS_DOUBLE(item);
+        else if (PyLong_Check(item))
+            v[k] = PyLong_AsDouble(item);
+        else {
+            /* the message tells numbers of other types (e.g. Decimal)
+             * from objects that are no numbers at all */
+            snprintf(why, sizeof why, PyNumber_Check(item)
+                ? "item %d must be a float or int" : "item %d is not a number",
+                k);
+            Py_DECREF(item);
+            return pyswe_seq_error(fn, arg, why);
         }
-        /* extract number */
-        if (PyFloat_Check(o)) {
-            res[i] = PyFloat_AsDouble(o);
-            if (res[i] == -1 && PyErr_Occurred()) {
-                Py_DECREF(o);
-                return 4;
-            }
-        }
-        else if (PyLong_Check(o)) {
-            res[i] = PyLong_AsDouble(o);
-            if (res[i] == -1 && PyErr_Occurred()) {
-                Py_DECREF(o);
-                return 4;
-            }
-        }
-        else { /* not an int or a float */
-            memset(err, 0, sizeof(char) * 128);
-            snprintf(err, 127, "item %d must be a float or int", i);
-            Py_DECREF(o);
-            return 3;
-        }
-        Py_DECREF(o);
+        Py_DECREF(item);
+        if (v[k] == -1.0 && PyErr_Occurred())
+            return -1;
     }
     return 0;
 }
 
-/* Take pyobject and extract planet id or star name
- * Return > 0 on error, raise TypeError invalid body type
+/* Body argument of the functions for a planet or a fixed star: an int is
+ * a body number (starname ""), a str a fixed star name, copied into
+ * starname (PYSWE_STARBUF bytes, zero-filled by the caller), with ipl -1,
+ * not 0 = SE_SUN: swe_rise_trans() takes a star with ipl 0 and a twilight
+ * bit for the Sun (swecl.c, SE3 2026-12-02). Subclasses of int or str
+ * (e.g. bool) are not accepted. Returns 0, or -1 with an exception set:
+ * TypeError "swisseph3.<fn>: invalid body type", OverflowError for a
+ * number outside the range of a C int, UnicodeEncodeError for a str that
+ * cannot be encoded in UTF-8 (e.g. a lone surrogate).
  */
-int py_obj2plstar(PyObject* body, int* pl, char** star)
+static int pyswe_body(PyObject *body, int *ipl, char *starname,
+    const char *fn)
 {
-    *pl = 0;
-    *star = NULL;
-    if (PyLong_CheckExact(body)) /* long -> planet */
-        *pl = (int) PyLong_AsLong(body);
-    else if (PyUnicode_CheckExact(body)) { /* unicode -> fixed star */
-        /* -1, not 0 = SE_SUN: swe_rise_trans() takes a star with ipl 0
-         * and a twilight bit for the Sun (swecl.c, SE3 2026-12-02) */
-        *pl = -1;
-        *star = (char*) PyUnicode_AsUTF8(body);
-    } else
-        return 1;
-    return 0;
+    const char *s;
+    long n;
+    if (PyLong_CheckExact(body)) {
+        n = PyLong_AsLong(body);
+        if ((n == -1 && PyErr_Occurred()) || n < INT_MIN || n > INT_MAX) {
+            PyErr_Clear();
+            PyErr_Format(PyExc_OverflowError,
+                "swisseph3.%s: body number out of range", fn);
+            return -1;
+        }
+        *ipl = (int) n;
+        return 0;
+    }
+    if (PyUnicode_CheckExact(body)) {
+        s = PyUnicode_AsUTF8(body);
+        if (s == NULL)
+            return -1;
+        *ipl = -1;
+        snprintf(starname, PYSWE_STARBUF, "%s", s);
+        return 0;
+    }
+    PyErr_Format(PyExc_TypeError, "swisseph3.%s: invalid body type", fn);
+    return -1;
 }
 
 /* swisseph3.Error (module exception type) */
@@ -240,6 +259,277 @@ static PyObject * pyswe_dtuple(const double *v, int n)
     return t;
 }
 
+/* Raise swisseph3.Error "swisseph3.<fn>: <serr>" for a C function that
+ * returned ERR. Returns NULL, for "return pyswe_error(...);". */
+static PyObject * pyswe_error(const char *fn, const char *serr)
+{
+    return PyErr_Format(pyswe_Error, "swisseph3.%s: %s", fn, serr);
+}
+
+/* The eclipse, occultation, rise and Gauquelin wrappers pass geopos also
+ * to swe_set_topo() if the flags ask for topocentric positions. */
+static void pyswe_topo_from(int iflag, const double *geopos)
+{
+    if (iflag & SEFLG_TOPOCTR)
+        swe_set_topo(geopos[0], geopos[1], geopos[2]);
+}
+
+/* Common part of calc() and calc_ut(): swe_calc() and swe_calc_ut() have
+ * the same parameters. Returns the Result ((6 positions), retflag). */
+typedef int32 (CALL_CONV *pyswe_calc_f)(double, int32, int32, double *,
+    char *);
+static PyObject * pyswe_planet_pos(pyswe_calc_f calc, const char *fn,
+    double tjd, int ipl, int iflag)
+{
+    double xx[6] = {0};
+    char serr[AS_MAXCH] = {0};
+    int retflag = calc(tjd, ipl, iflag, xx, serr);
+    if (retflag < 0)
+        return pyswe_error(fn, serr);
+    return pyswe_result(Py_BuildValue("(Ni)", pyswe_dtuple(xx, 6), retflag),
+        serr);
+}
+
+/* Common part of fixstar(), fixstar_ut(), fixstar2() and fixstar2_ut().
+ * The C function writes the full star name ("name,nomenclature") into
+ * its first argument, so it gets a copy of star in a large enough buffer.
+ * Returns the Result ((6 positions), full name, retflag). */
+typedef int32 (CALL_CONV *pyswe_fixstar_f)(char *, double, int32, double *,
+    char *);
+static PyObject * pyswe_star_pos(pyswe_fixstar_f fixstar, const char *fn,
+    const char *star, double tjd, int iflag)
+{
+    double xx[6] = {0};
+    char starname[PYSWE_STARBUF] = {0}, serr[AS_MAXCH] = {0};
+    int retflag;
+    snprintf(starname, sizeof starname, "%s", star);
+    retflag = fixstar(starname, tjd, iflag, xx, serr);
+    if (retflag < 0)
+        return pyswe_error(fn, serr);
+    return pyswe_result(Py_BuildValue("(Nsi)", pyswe_dtuple(xx, 6), starname,
+        retflag), serr);
+}
+
+/* Common part of fixstar_mag() and fixstar2_mag(); returns the Result
+ * (magnitude, full star name). */
+typedef int32 (CALL_CONV *pyswe_fixstar_mag_f)(char *, double *, char *);
+static PyObject * pyswe_star_mag(pyswe_fixstar_mag_f fixstar_mag,
+    const char *fn, const char *star)
+{
+    double mag;
+    char starname[PYSWE_STARBUF] = {0}, serr[AS_MAXCH] = {0};
+    snprintf(starname, sizeof starname, "%s", star);
+    if (fixstar_mag(starname, &mag, serr) < 0)
+        return pyswe_error(fn, serr);
+    return pyswe_result(Py_BuildValue("ds", mag, starname), serr);
+}
+
+/* ValueError "swisseph3.<fn>: invalid calendar (<cal>)" unless cal is
+ * SE_GREG_CAL or SE_JUL_CAL. Returns 0, or -1 with the exception set. */
+static int pyswe_check_cal(int cal, const char *fn)
+{
+    if (cal == SE_GREG_CAL || cal == SE_JUL_CAL)
+        return 0;
+    PyErr_Format(PyExc_ValueError, "swisseph3.%s: invalid calendar (%d)",
+        fn, cal);
+    return -1;
+}
+
+/* geopos (3 values), atmo (4) and observer (6) of the heliacal
+ * functions. Returns 0, or -1 with an exception set. */
+static int pyswe_heliacal_args(PyObject *pygeopos, PyObject *pyatmo,
+    PyObject *pyobserver, double *geopos, double *datm, double *dobs,
+    const char *fn)
+{
+    if (pyswe_doubles(pygeopos, 3, geopos, fn, "geopos") < 0
+            || pyswe_doubles(pyatmo, 4, datm, fn, "atmo") < 0
+            || pyswe_doubles(pyobserver, 6, dobs, fn, "observer") < 0)
+        return -1;
+    return 0;
+}
+
+/* Common part of lun_eclipse_when() and sol_eclipse_when_glob(); returns
+ * the Result (retflag, (10 times)). */
+typedef int32 (CALL_CONV *pyswe_ecl_glob_f)(double, int32, int32, double *,
+    int32, char *);
+static PyObject * pyswe_eclipse_glob(pyswe_ecl_glob_f when, const char *fn,
+    double tjd_start, int ifl, int ifltype, int backward)
+{
+    double tret[10] = {0};
+    char serr[AS_MAXCH] = {0};
+    int rc = when(tjd_start, ifl, ifltype, tret, backward, serr);
+    if (rc < 0)
+        return pyswe_error(fn, serr);
+    return pyswe_result(Py_BuildValue("iN", rc, pyswe_dtuple(tret, 10)),
+        serr);
+}
+
+/* Common part of lun_eclipse_when_loc() and sol_eclipse_when_loc();
+ * returns the Result (retflag, (10 times), (20 attributes)). */
+typedef int32 (CALL_CONV *pyswe_ecl_loc_f)(double, int32, double *,
+    double *, double *, int32, char *);
+static PyObject * pyswe_eclipse_loc(pyswe_ecl_loc_f when, const char *fn,
+    double tjd_start, int ifl, PyObject *pygeopos, int backward)
+{
+    double geopos[3], tret[10] = {0}, attr[20] = {0};
+    char serr[AS_MAXCH] = {0};
+    int rc;
+    if (pyswe_doubles(pygeopos, 3, geopos, fn, "geopos") < 0)
+        return NULL;
+    pyswe_topo_from(ifl, geopos);
+    rc = when(tjd_start, ifl, geopos, tret, attr, backward, serr);
+    if (rc < 0)
+        return pyswe_error(fn, serr);
+    return pyswe_result(Py_BuildValue("iNN", rc, pyswe_dtuple(tret, 10),
+        pyswe_dtuple(attr, 20)), serr);
+}
+
+/* Common part of lun_eclipse_how() and sol_eclipse_how(); returns the
+ * Result (retflag, (20 attributes)). */
+typedef int32 (CALL_CONV *pyswe_ecl_how_f)(double, int32, double *,
+    double *, char *);
+static PyObject * pyswe_eclipse_how(pyswe_ecl_how_f how, const char *fn,
+    double tjd, int ifl, PyObject *pygeopos)
+{
+    double geopos[3], attr[20] = {0};
+    char serr[AS_MAXCH] = {0};
+    int rc;
+    if (pyswe_doubles(pygeopos, 3, geopos, fn, "geopos") < 0)
+        return NULL;
+    pyswe_topo_from(ifl, geopos);
+    rc = how(tjd, ifl, geopos, attr, serr);
+    if (rc < 0)
+        return pyswe_error(fn, serr);
+    return pyswe_result(Py_BuildValue("iN", rc, pyswe_dtuple(attr, 20)),
+        serr);
+}
+
+/* Common part of solcross(), solcross_ut(), mooncross(), mooncross_ut().
+ * The C functions return a time before tjd on error. */
+typedef double (CALL_CONV *pyswe_cross_f)(double, double, int32, char *);
+static PyObject * pyswe_cross(pyswe_cross_f cross, const char *fn,
+    double x2cross, double tjd, int iflag)
+{
+    char serr[AS_MAXCH] = {0};
+    double tjd_cross = cross(x2cross, tjd, iflag, serr);
+    if (tjd_cross < tjd)
+        return pyswe_error(fn, serr);
+    return pyswe_result(PyFloat_FromDouble(tjd_cross), serr);
+}
+
+/* Common part of mooncross_node() and mooncross_node_ut(); returns the
+ * Result (time, longitude, latitude). */
+typedef double (CALL_CONV *pyswe_node_cross_f)(double, int32, double *,
+    double *, char *);
+static PyObject * pyswe_node_cross(pyswe_node_cross_f cross, const char *fn,
+    double tjd, int iflag)
+{
+    double xlon, xlat, tjd_cross;
+    char serr[AS_MAXCH] = {0};
+    tjd_cross = cross(tjd, iflag, &xlon, &xlat, serr);
+    if (tjd_cross < tjd)
+        return pyswe_error(fn, serr);
+    return pyswe_result(Py_BuildValue("ddd", tjd_cross, xlon, xlat), serr);
+}
+
+/* Common part of helio_cross() and helio_cross_ut(); the C functions take
+ * the direction as -1 (backwards) or 1. */
+typedef int32 (CALL_CONV *pyswe_helio_cross_f)(int32, double, double, int32,
+    int32, double *, char *);
+static PyObject * pyswe_helio(pyswe_helio_cross_f cross, const char *fn,
+    int ipl, double x2cross, double tjd, int iflag, int backwards)
+{
+    double tjd_cross;
+    char serr[AS_MAXCH] = {0};
+    if (cross(ipl, x2cross, tjd, iflag, backwards ? -1 : 1, &tjd_cross,
+            serr) != OK)
+        return pyswe_error(fn, serr);
+    return pyswe_result(PyFloat_FromDouble(tjd_cross), serr);
+}
+
+/* Common part of get_ayanamsa_ex() and get_ayanamsa_ex_ut(); returns the
+ * Result (retflag, ayanamsa). */
+typedef int32 (CALL_CONV *pyswe_ayanamsa_f)(double, int32, double *, char *);
+static PyObject * pyswe_ayanamsa_ex(pyswe_ayanamsa_f ayanamsa,
+    const char *fn, double tjd, int iflag)
+{
+    double daya;
+    char serr[AS_MAXCH] = {0};
+    int rc = ayanamsa(tjd, iflag, &daya, serr);
+    if (rc < 0)
+        return pyswe_error(fn, serr);
+    return pyswe_result(Py_BuildValue("id", rc, daya), serr);
+}
+
+/* Common part of lat_to_lmt() and lmt_to_lat(); returns a FloatResult. */
+typedef int32 (CALL_CONV *pyswe_lmt_f)(double, double, double *, char *);
+static PyObject * pyswe_lmt(pyswe_lmt_f convert, const char *fn,
+    double tjd, double geolon)
+{
+    double tjd_out;
+    char serr[AS_MAXCH] = {0};
+    if (convert(tjd, geolon, &tjd_out, serr) < 0)
+        return pyswe_error(fn, serr);
+    return pyswe_result(PyFloat_FromDouble(tjd_out), serr);
+}
+
+/* Common part of nod_aps() and nod_aps_ut(); returns the Result
+ * (ascending node, descending node, perihelion, aphelion), 6 values each. */
+typedef int32 (CALL_CONV *pyswe_nod_aps_f)(double, int32, int32, int32,
+    double *, double *, double *, double *, char *);
+static PyObject * pyswe_nodes_apsides(pyswe_nod_aps_f nod_aps,
+    const char *fn, double tjd, int ipl, int iflag, int method)
+{
+    double xnasc[6] = {0}, xndsc[6] = {0}, xperi[6] = {0}, xaphe[6] = {0};
+    char serr[AS_MAXCH] = {0};
+    if (nod_aps(tjd, ipl, iflag, method, xnasc, xndsc, xperi, xaphe,
+            serr) < 0)
+        return pyswe_error(fn, serr);
+    return pyswe_result(Py_BuildValue("NNNN", pyswe_dtuple(xnasc, 6),
+        pyswe_dtuple(xndsc, 6), pyswe_dtuple(xperi, 6),
+        pyswe_dtuple(xaphe, 6)), serr);
+}
+
+/* Common part of pheno() and pheno_ut(); returns the Result of 20
+ * attributes. */
+typedef int32 (CALL_CONV *pyswe_pheno_f)(double, int32, int32, double *,
+    char *);
+static PyObject * pyswe_phenomena(pyswe_pheno_f pheno, const char *fn,
+    double tjd, int ipl, int iflag)
+{
+    double attr[20] = {0};
+    char serr[AS_MAXCH] = {0};
+    if (pheno(tjd, ipl, iflag, attr, serr) < 0)
+        return pyswe_error(fn, serr);
+    return pyswe_result(pyswe_dtuple(attr, 20), serr);
+}
+
+/* Common part of jdet_to_utc() and jdut1_to_utc(); returns the tuple
+ * (year, month, day, hour, minutes, seconds). */
+typedef void (CALL_CONV *pyswe_to_utc_f)(double, int32, int32 *, int32 *,
+    int32 *, int32 *, int32 *, double *);
+static PyObject * pyswe_to_utc(pyswe_to_utc_f to_utc, const char *fn,
+    double tjd, int cal)
+{
+    int32 year, month, day, hour, minute;
+    double sec;
+    if (pyswe_check_cal(cal, fn) < 0)
+        return NULL;
+    to_utc(tjd, cal, &year, &month, &day, &hour, &minute, &sec);
+    return Py_BuildValue("iiiiid", (int) year, (int) month, (int) day,
+        (int) hour, (int) minute, sec);
+}
+
+/* Result (cusps, ascmc) of the house functions: cusps with C indexing
+ * (13 or 37 values, see pyswe_ncusps()), ascmc with 8 values. */
+static PyObject * pyswe_houses_result(const double *cusps,
+    const double *ascmc, char hsys, const char *serr)
+{
+    return pyswe_result(Py_BuildValue("NN",
+        pyswe_dtuple(cusps, pyswe_ncusps(hsys)), pyswe_dtuple(ascmc, 8)),
+        serr);
+}
+
 /* swisseph3.azalt */
 PyDoc_STRVAR(pyswe_azalt__doc__,
 "azalt($module, /, tjdut, flag, geopos, atpress, attemp, xin)\n"
@@ -284,27 +574,19 @@ PyDoc_STRVAR(pyswe_azalt__doc__,
 
 static PyObject * pyswe_azalt FUNCARGS_KEYWDS
 {
-    double jd, geo[3], xin[3], press, temp, xaz[3] = {0};
-    int i, flag;
-    PyObject *pygeo, *pyxin;
-    char err[128] = {0};
     static char *kwlist[] = {"tjdut", "flag", "geopos", "atpress", "attemp",
-                             "xin", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "diOddO", kwlist, &jd,
-                                     &flag, &pygeo, &press, &temp, &pyxin))
+        "xin", NULL};
+    double tjd_ut, geopos[3], atpress, attemp, xin[3], xaz[3] = {0};
+    int calc_flag;
+    PyObject *pygeopos, *pyxin;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "diOddO", kwlist,
+            &tjd_ut, &calc_flag, &pygeopos, &atpress, &attemp, &pyxin))
         return NULL;
-    /* extract geopos */
-    i = py_seq2d(pygeo, 3, geo, err);
-    if (i > 0)
-        return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                           "swisseph3.azalt: geopos: %s", err);
-    /* extract xin */
-    i = py_seq2d(pyxin, 3, xin, err);
-    if (i > 0)
-        return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                           "swisseph3.azalt: xin: %s", err);
-    swe_azalt(jd, flag, geo, press, temp, xin, xaz);
-    return Py_BuildValue("ddd", xaz[0], xaz[1], xaz[2]);
+    if (pyswe_doubles(pygeopos, 3, geopos, "azalt", "geopos") < 0
+            || pyswe_doubles(pyxin, 3, xin, "azalt", "xin") < 0)
+        return NULL;
+    swe_azalt(tjd_ut, calc_flag, geopos, atpress, attemp, xin, xaz);
+    return pyswe_dtuple(xaz, 3);
 }
 
 /* swisseph3.azalt_rev */
@@ -343,22 +625,18 @@ PyDoc_STRVAR(pyswe_azalt_rev__doc__,
 
 static PyObject * pyswe_azalt_rev FUNCARGS_KEYWDS
 {
-    double jd, geo[3], xin[2], xout[2] = {0};
-    int i, flag;
-    char err[128] = {0};
-    PyObject *pygeo;
     static char *kwlist[] = {"tjdut", "flag", "geopos", "azimuth",
-                             "true_altitude", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "diOdd", kwlist, &jd,
-                                     &flag, &pygeo, &xin[0], &xin[1]))
+        "true_altitude", NULL};
+    double tjd_ut, geopos[3], xin[2], xout[2] = {0};
+    int calc_flag;
+    PyObject *pygeopos;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "diOdd", kwlist,
+            &tjd_ut, &calc_flag, &pygeopos, &xin[0], &xin[1]))
         return NULL;
-    /* extract geopos */
-    i = py_seq2d(pygeo, 3, geo, err);
-    if (i > 0)
-        return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                        "swisseph3.azalt_rev: geopos: %s", err);
-    swe_azalt_rev(jd, flag, geo, xin, xout);
-    return Py_BuildValue("dd", xout[0], xout[1]);
+    if (pyswe_doubles(pygeopos, 3, geopos, "azalt_rev", "geopos") < 0)
+        return NULL;
+    swe_azalt_rev(tjd_ut, calc_flag, geopos, xin, xout);
+    return pyswe_dtuple(xout, 2);
 }
 
 /* swisseph3.calc */
@@ -392,17 +670,13 @@ PyDoc_STRVAR(pyswe_calc__doc__,
 
 static PyObject * pyswe_calc FUNCARGS_KEYWDS
 {
-    double jd, xx[6] = {0};
-    int ret, pl, flag = SEFLG_SWIEPH|SEFLG_SPEED;
-    char err[256] = {0};
     static char *kwlist[] = {"tjdet", "planet", "flags", NULL};
+    double tjd_et;
+    int ipl, iflag = SEFLG_SWIEPH | SEFLG_SPEED;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "di|i", kwlist,
-                                     &jd, &pl, &flag))
+            &tjd_et, &ipl, &iflag))
         return NULL;
-    ret = swe_calc(jd, pl, flag, xx, err);
-    if (ret < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.calc: %s", err);
-    return pyswe_result(Py_BuildValue("(dddddd)i", xx[0],xx[1],xx[2],xx[3],xx[4],xx[5], ret), err);
+    return pyswe_planet_pos(swe_calc, "calc", tjd_et, ipl, iflag);
 }
 
 /* swisseph3.calc_pctr */
@@ -438,17 +712,18 @@ PyDoc_STRVAR(pyswe_calc_pctr__doc__,
 
 static PyObject * pyswe_calc_pctr FUNCARGS_KEYWDS
 {
-    double jd, xx[6] = {0};
-    int ret, pl, plctr, flag = SEFLG_SWIEPH|SEFLG_SPEED;
-    char err[256] = {0};
-    static char* kwlist[] = {"tjdet", "planet", "center", "flags", NULL};
+    static char *kwlist[] = {"tjdet", "planet", "center", "flags", NULL};
+    double tjd_et, xx[6] = {0};
+    int ipl, iplctr, iflag = SEFLG_SWIEPH | SEFLG_SPEED, retflag;
+    char serr[AS_MAXCH] = {0};
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "dii|i", kwlist,
-                                     &jd, &pl, &plctr, &flag))
+            &tjd_et, &ipl, &iplctr, &iflag))
         return NULL;
-    ret = swe_calc_pctr(jd, pl, plctr, flag, xx, err);
-    if (ret < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.calc_pctr: %s", err);
-    return pyswe_result(Py_BuildValue("(dddddd)i",xx[0],xx[1],xx[2],xx[3],xx[4],xx[5],ret), err);
+    retflag = swe_calc_pctr(tjd_et, ipl, iplctr, iflag, xx, serr);
+    if (retflag < 0)
+        return pyswe_error("calc_pctr", serr);
+    return pyswe_result(Py_BuildValue("(Ni)", pyswe_dtuple(xx, 6), retflag),
+        serr);
 }
 
 /* swisseph3.calc_ut */
@@ -497,17 +772,13 @@ PyDoc_STRVAR(pyswe_calc_ut__doc__,
 
 static PyObject * pyswe_calc_ut FUNCARGS_KEYWDS
 {
-    double jd, xx[6] = {0};
-    int ret, pl, flag = SEFLG_SWIEPH|SEFLG_SPEED;
-    char err[256] = {0};
     static char *kwlist[] = {"tjdut", "planet", "flags", NULL};
+    double tjd_ut;
+    int ipl, iflag = SEFLG_SWIEPH | SEFLG_SPEED;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "di|i", kwlist,
-                                     &jd, &pl, &flag))
+            &tjd_ut, &ipl, &iflag))
         return NULL;
-    ret = swe_calc_ut(jd, pl, flag, xx, err);
-    if (ret < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.calc_ut: %s", err);
-    return pyswe_result(Py_BuildValue("(dddddd)i", xx[0],xx[1],xx[2],xx[3],xx[4],xx[5], ret), err);
+    return pyswe_planet_pos(swe_calc_ut, "calc_ut", tjd_ut, ipl, iflag);
 }
 
 /* swisseph3.close */
@@ -563,20 +834,16 @@ PyDoc_STRVAR(pyswe_cotrans__doc__,
 
 static PyObject * pyswe_cotrans FUNCARGS_KEYWDS
 {
-    double xpo[3], xpn[3] = {0}, eps;
-    PyObject *o;
-    int i;
-    char err[128] = {0};
     static char *kwlist[] = {"coord", "eps", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "Od", kwlist, &o, &eps))
+    double xpo[3], xpn[3] = {0}, eps;
+    PyObject *pycoord;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "Od", kwlist,
+            &pycoord, &eps))
         return NULL;
-    /* extract coord */
-    i = py_seq2d(o, 3, xpo, err);
-    if (i > 0)
-        return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                           "swisseph3.cotrans: coord: %s", err);
+    if (pyswe_doubles(pycoord, 3, xpo, "cotrans", "coord") < 0)
+        return NULL;
     swe_cotrans(xpo, xpn, eps);
-    return Py_BuildValue("ddd", xpn[0], xpn[1], xpn[2]);
+    return pyswe_dtuple(xpn, 3);
 }
 
 /* swisseph3.cotrans_sp */
@@ -610,20 +877,16 @@ PyDoc_STRVAR(pyswe_cotrans_sp__doc__,
 
 static PyObject * pyswe_cotrans_sp FUNCARGS_KEYWDS
 {
-    double xpo[6], xpn[6] = {0}, eps;
-    int i;
-    PyObject *o;
-    char err[128] = {0};
     static char *kwlist[] = {"coord", "eps", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "Od", kwlist, &o, &eps))
+    double xpo[6], xpn[6] = {0}, eps;
+    PyObject *pycoord;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "Od", kwlist,
+            &pycoord, &eps))
         return NULL;
-    /* extract coord */
-    i = py_seq2d(o, 6, xpo, err);
-    if (i > 0)
-        return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                        "swisseph3.cotrans_sp: coord: %s", err);
+    if (pyswe_doubles(pycoord, 6, xpo, "cotrans_sp", "coord") < 0)
+        return NULL;
     swe_cotrans_sp(xpo, xpn, eps);
-    return Py_BuildValue("dddddd", xpn[0],xpn[1],xpn[2],xpn[3],xpn[4],xpn[5]);
+    return pyswe_dtuple(xpn, 6);
 }
 
 /* swisseph3.cs2degstr */
@@ -657,13 +920,13 @@ PyDoc_STRVAR(pyswe_cs2degstr__doc__,
 
 static PyObject * pyswe_cs2degstr FUNCARGS_KEYWDS
 {
-    int cs;
-    char ret[16]; /* "dd", degree sign (2 bytes UTF-8), "mm'ss", NUL: 10 */
     static char *kwlist[] = {"cs", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "i", kwlist, &cs))
+    int csec;
+    char text[AS_MAXCH] = {0};
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "i", kwlist, &csec))
         return NULL;
-    swe_cs2degstr(cs, ret);
-    return Py_BuildValue("s", ret);
+    swe_cs2degstr(csec, text);
+    return PyUnicode_FromString(text);
 }
 
 /* swisseph3.cs2lonlatstr */
@@ -699,14 +962,15 @@ PyDoc_STRVAR(pyswe_cs2lonlatstr__doc__,
 
 static PyObject * pyswe_cs2lonlatstr FUNCARGS_KEYWDS
 {
-    int cs;
-    char ret[10], plus, minus;
     static char *kwlist[] = {"cs", "plus", "minus", NULL};
+    int csec;
+    char pchar, mchar; /* format "c" fills a char */
+    char text[AS_MAXCH] = {0};
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "icc", kwlist,
-                                     &cs, &plus, &minus))
+            &csec, &pchar, &mchar))
         return NULL;
-    swe_cs2lonlatstr(cs, plus, minus, ret);
-    return Py_BuildValue("s", ret);
+    swe_cs2lonlatstr(csec, pchar, mchar, text);
+    return PyUnicode_FromString(text);
 }
 
 /* swisseph3.cs2timestr */
@@ -739,14 +1003,15 @@ PyDoc_STRVAR(pyswe_cs2timestr__doc__,
 
 static PyObject * pyswe_cs2timestr FUNCARGS_KEYWDS
 {
-    int cs, suppresszero = 0;
-    char sep, ret[9]; /* format "c" fills a char */
     static char *kwlist[] = {"cs", "sep", "suppresszero", NULL};
+    int csec, suppress_zero = 0;
+    char sep; /* format "c" fills a char */
+    char text[AS_MAXCH] = {0};
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "ic|i", kwlist,
-                                     &cs, &sep, &suppresszero))
+            &csec, &sep, &suppress_zero))
         return NULL;
-    swe_cs2timestr(cs, sep, suppresszero, ret);
-    return Py_BuildValue("s", ret);
+    swe_cs2timestr(csec, sep, suppress_zero, text);
+    return PyUnicode_FromString(text);
 }
 
 /* swisseph3.csnorm */
@@ -773,11 +1038,11 @@ PyDoc_STRVAR(pyswe_csnorm__doc__,
 
 static PyObject * pyswe_csnorm FUNCARGS_KEYWDS
 {
-    int cs;
     static char *kwlist[] = {"cs", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "i", kwlist, &cs))
+    int csec;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "i", kwlist, &csec))
         return NULL;
-    return Py_BuildValue("i", swe_csnorm(cs));
+    return PyLong_FromLong(swe_csnorm(csec));
 }
 
 /* swisseph3.csroundsec */
@@ -807,11 +1072,11 @@ PyDoc_STRVAR(pyswe_csroundsec__doc__,
 
 static PyObject * pyswe_csroundsec FUNCARGS_KEYWDS
 {
-    int cs;
     static char *kwlist[] = {"cs", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "i", kwlist, &cs))
+    int csec;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "i", kwlist, &csec))
         return NULL;
-    return Py_BuildValue("i", swe_csroundsec(cs));
+    return PyLong_FromLong(swe_csroundsec(csec));
 }
 
 /* swisseph3.d2l */
@@ -839,12 +1104,11 @@ PyDoc_STRVAR(pyswe_d2l__doc__,
 
 static PyObject * pyswe_d2l FUNCARGS_KEYWDS
 {
-    double d;
     static char *kwlist[] = {"d", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &d))
+    double x;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &x))
         return NULL;
-    /* swe_d2l() returns int32; "l" needs a long */
-    return Py_BuildValue("l", (long) swe_d2l(d));
+    return PyLong_FromLong(swe_d2l(x));
 }
 
 /* swisseph3.date_conversion */
@@ -889,28 +1153,24 @@ PyDoc_STRVAR(pyswe_date_conversion__doc__,
 
 static PyObject * pyswe_date_conversion FUNCARGS_KEYWDS
 {
-    int year, month, day, ret, y, m, d;
-    double jd, hour = 12.0, h;
-    char cal = 'g';
     static char *kwlist[] = {"year", "month", "day", "hour", "cal", NULL};
+    int year, month, day, rc;
+    double hour = 12.0, tjd;
+    char cal = 'g'; /* format "c" fills a char */
+    PyObject *valid;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "iii|dc", kwlist,
-                                     &year, &month, &day, &hour, &cal))
+            &year, &month, &day, &hour, &cal))
         return NULL;
     if (cal != 'g' && cal != 'j')
         return PyErr_Format(PyExc_ValueError, "swisseph3.date_conversion:"
-                            " invalid calendar b'%c', must be b'g' or b'j'",
-                            cal);
-    ret = swe_date_conversion(year, month, day, hour, cal, &jd);
-    if (ret == 0) {
-        y = year;
-        m = month;
-        d = day;
-        h = hour;
-    }
-    else
-        swe_revjul(jd, cal == 'g' ? SE_GREG_CAL : SE_JUL_CAL, &y, &m, &d, &h);
-    return Py_BuildValue("Od(iiid)", ret == 0 ? Py_True : Py_False, jd,
-                         y, m, d, h);
+            " invalid calendar b'%c', must be b'g' or b'j'", cal);
+    rc = swe_date_conversion(year, month, day, hour, cal, &tjd);
+    valid = rc == OK ? Py_True : Py_False;
+    /* for an illegal date, return the date that tjd stands for */
+    if (rc != OK)
+        swe_revjul(tjd, cal == 'g' ? SE_GREG_CAL : SE_JUL_CAL,
+            &year, &month, &day, &hour);
+    return Py_BuildValue("Od(iiid)", valid, tjd, year, month, day, hour);
 }
 
 /* swisseph3.day_of_week */
@@ -933,11 +1193,11 @@ PyDoc_STRVAR(pyswe_day_of_week__doc__,
 
 static PyObject * pyswe_day_of_week FUNCARGS_KEYWDS
 {
-    double jd;
     static char *kwlist[] = {"jd", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &jd))
+    double tjd;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &tjd))
         return NULL;
-    return Py_BuildValue("i", swe_day_of_week(jd));
+    return PyLong_FromLong(swe_day_of_week(tjd));
 }
 
 /* swisseph3.deg_midp */
@@ -964,11 +1224,11 @@ PyDoc_STRVAR(pyswe_deg_midp__doc__,
 
 static PyObject * pyswe_deg_midp FUNCARGS_KEYWDS
 {
-    double x1, x2;
     static char *kwlist[] = {"x1", "x2", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "dd", kwlist, &x1, &x2))
+    double deg1, deg2;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "dd", kwlist, &deg1, &deg2))
         return NULL;
-    return Py_BuildValue("d", swe_deg_midp(x1, x2));
+    return PyFloat_FromDouble(swe_deg_midp(deg1, deg2));
 }
 
 /* swisseph3.degnorm */
@@ -990,11 +1250,11 @@ PyDoc_STRVAR(pyswe_degnorm__doc__,
 
 static PyObject * pyswe_degnorm FUNCARGS_KEYWDS
 {
-    double x;
     static char *kwlist[] = {"x", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &x))
+    double deg;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &deg))
         return NULL;
-    return Py_BuildValue("d", swe_degnorm(x));
+    return PyFloat_FromDouble(swe_degnorm(deg));
 }
 
 /* swisseph3.deltat */
@@ -1028,11 +1288,11 @@ PyDoc_STRVAR(pyswe_deltat__doc__,
 
 static PyObject * pyswe_deltat FUNCARGS_KEYWDS
 {
-    double jd;
     static char *kwlist[] = {"tjdut", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &jd))
+    double tjd_ut;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &tjd_ut))
         return NULL;
-    return Py_BuildValue("d", swe_deltat(jd));
+    return PyFloat_FromDouble(swe_deltat(tjd_ut));
 }
 
 /* swisseph3.deltat_ex */
@@ -1075,16 +1335,16 @@ PyDoc_STRVAR(pyswe_deltat_ex__doc__,
 
 static PyObject * pyswe_deltat_ex FUNCARGS_KEYWDS
 {
-    double jd, ret;
-    int flag;
-    char err[256] = {0};
-    static char* kwlist[] = {"tjdut", "flag", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "di", kwlist, &jd, &flag))
+    static char *kwlist[] = {"tjdut", "flag", NULL};
+    double tjd_ut, delta_t;
+    int ephe;
+    char serr[AS_MAXCH] = {0};
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "di", kwlist,
+            &tjd_ut, &ephe))
         return NULL;
-
-    ret = swe_deltat_ex(jd, flag, err);
-
-    return pyswe_result(Py_BuildValue("d", ret), err);
+    /* no error case: a warning in serr if the ephemeris is not available */
+    delta_t = swe_deltat_ex(tjd_ut, ephe, serr);
+    return pyswe_result(PyFloat_FromDouble(delta_t), serr);
 }
 
 /* swisseph3.difcs2n */
@@ -1111,11 +1371,11 @@ PyDoc_STRVAR(pyswe_difcs2n__doc__,
 
 static PyObject * pyswe_difcs2n FUNCARGS_KEYWDS
 {
-    int p1, p2;
     static char *kwlist[] = {"p1", "p2", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "ii", kwlist, &p1, &p2))
+    int cs1, cs2;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "ii", kwlist, &cs1, &cs2))
         return NULL;
-    return Py_BuildValue("i", swe_difcs2n(p1, p2));
+    return PyLong_FromLong(swe_difcs2n(cs1, cs2));
 }
 
 /* swisseph3.difcsn */
@@ -1142,11 +1402,11 @@ PyDoc_STRVAR(pyswe_difcsn__doc__,
 
 static PyObject * pyswe_difcsn FUNCARGS_KEYWDS
 {
-    int p1, p2;
     static char *kwlist[] = {"p1", "p2", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "ii", kwlist, &p1, &p2))
+    int cs1, cs2;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "ii", kwlist, &cs1, &cs2))
         return NULL;
-    return Py_BuildValue("i", swe_difcsn(p1, p2));
+    return PyLong_FromLong(swe_difcsn(cs1, cs2));
 }
 
 /* swisseph3.difdeg2n */
@@ -1170,11 +1430,11 @@ PyDoc_STRVAR(pyswe_difdeg2n__doc__,
 
 static PyObject * pyswe_difdeg2n FUNCARGS_KEYWDS
 {
-    double p1, p2;
     static char *kwlist[] = {"p1", "p2", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "dd", kwlist, &p1, &p2))
+    double deg1, deg2;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "dd", kwlist, &deg1, &deg2))
         return NULL;
-    return Py_BuildValue("d", swe_difdeg2n(p1, p2));
+    return PyFloat_FromDouble(swe_difdeg2n(deg1, deg2));
 }
 
 /* swisseph3.difdegn */
@@ -1198,11 +1458,11 @@ PyDoc_STRVAR(pyswe_difdegn__doc__,
 
 static PyObject * pyswe_difdegn FUNCARGS_KEYWDS
 {
-    double p1, p2;
     static char *kwlist[] = {"p1", "p2", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "dd", kwlist, &p1, &p2))
+    double deg1, deg2;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "dd", kwlist, &deg1, &deg2))
         return NULL;
-    return Py_BuildValue("d", swe_difdegn(p1, p2));
+    return PyFloat_FromDouble(swe_difdegn(deg1, deg2));
 }
 
 /* swisseph3.difrad2n */
@@ -1222,11 +1482,11 @@ PyDoc_STRVAR(pyswe_difrad2n__doc__,
 
 static PyObject * pyswe_difrad2n FUNCARGS_KEYWDS
 {
-    double p1, p2;
     static char *kwlist[] = {"p1", "p2", NULL};
+    double p1, p2;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "dd", kwlist, &p1, &p2))
         return NULL;
-    return Py_BuildValue("d", swe_difrad2n(p1, p2));
+    return PyFloat_FromDouble(swe_difrad2n(p1, p2));
 }
 
 /* swisseph3.fixstar */
@@ -1259,20 +1519,14 @@ PyDoc_STRVAR(pyswe_fixstar__doc__,
 
 static PyObject * pyswe_fixstar FUNCARGS_KEYWDS
 {
-    char *star, st[(SE_MAX_STNAME*2)+1] = {0}, err[256] = {0};
-    double jd, xx[6] = {0};
-    int ret, flag = SEFLG_SWIEPH;
     static char *kwlist[] = {"star", "tjdet", "flags", NULL};
+    const char *star;
+    double tjd_et;
+    int iflag = SEFLG_SWIEPH;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "sd|i", kwlist,
-                                     &star, &jd, &flag))
+            &star, &tjd_et, &iflag))
         return NULL;
-    memset(st, 0, (SE_MAX_STNAME*2)+1);
-    strncpy(st, star, SE_MAX_STNAME*2);
-    ret = swe_fixstar(st, jd, flag, xx, err);
-    if (ret < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.fixstar: %s", err);
-    return pyswe_result(Py_BuildValue("(dddddd)si",
-                         xx[0],xx[1],xx[2],xx[3],xx[4],xx[5],st,ret), err);
+    return pyswe_star_pos(swe_fixstar, "fixstar", star, tjd_et, iflag);
 }
 
 /* swisseph3.fixstar2 */
@@ -1306,20 +1560,14 @@ PyDoc_STRVAR(pyswe_fixstar2__doc__,
 
 static PyObject * pyswe_fixstar2 FUNCARGS_KEYWDS
 {
-    char *star, st[(SE_MAX_STNAME*2)+1] = {0}, err[256] = {0};
-    double jd, xx[6] = {0};
-    int ret, flag = SEFLG_SWIEPH;
     static char *kwlist[] = {"star", "tjdet", "flags", NULL};
+    const char *star;
+    double tjd_et;
+    int iflag = SEFLG_SWIEPH;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "sd|i", kwlist,
-                                     &star, &jd, &flag))
+            &star, &tjd_et, &iflag))
         return NULL;
-    memset(st, 0, (SE_MAX_STNAME*2)+1);
-    strncpy(st, star, SE_MAX_STNAME*2);
-    ret = swe_fixstar2(st, jd, flag, xx, err);
-    if (ret < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.fixstar2: %s", err);
-    return pyswe_result(Py_BuildValue("(dddddd)si",
-                         xx[0],xx[1],xx[2],xx[3],xx[4],xx[5],st,ret), err);
+    return pyswe_star_pos(swe_fixstar2, "fixstar2", star, tjd_et, iflag);
 }
 
 /* swisseph3.fixstar2_mag */
@@ -1365,18 +1613,11 @@ PyDoc_STRVAR(pyswe_fixstar2_mag__doc__,
 
 static PyObject * pyswe_fixstar2_mag FUNCARGS_KEYWDS
 {
-    char *star, st[(SE_MAX_STNAME*2)+1] = {0}, err[256] = {0};
-    int ret;
-    double mag;
     static char *kwlist[] = {"star", NULL};
+    const char *star;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "s", kwlist, &star))
         return NULL;
-    memset(st, 0, (SE_MAX_STNAME*2)+1);
-    strncpy(st, star, SE_MAX_STNAME*2);
-    ret = swe_fixstar2_mag(st, &mag, err);
-    if (ret < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.fixstar2_mag: %s", err);
-    return pyswe_result(Py_BuildValue("ds", mag, st), err);
+    return pyswe_star_mag(swe_fixstar2_mag, "fixstar2_mag", star);
 }
 
 /* swisseph3.fixstar2_ut */
@@ -1440,20 +1681,14 @@ PyDoc_STRVAR(pyswe_fixstar2_ut__doc__,
 
 static PyObject * pyswe_fixstar2_ut FUNCARGS_KEYWDS
 {
-    char *star, st[(SE_MAX_STNAME*2)+1] = {0}, err[256] = {0};
-    double jd, xx[6] = {0};
-    int ret, flag = SEFLG_SWIEPH;
     static char *kwlist[] = {"star", "tjdut", "flags", NULL};
+    const char *star;
+    double tjd_ut;
+    int iflag = SEFLG_SWIEPH;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "sd|i", kwlist,
-                                     &star, &jd, &flag))
+            &star, &tjd_ut, &iflag))
         return NULL;
-    memset(st, 0, (SE_MAX_STNAME*2)+1);
-    strncpy(st, star, SE_MAX_STNAME*2);
-    ret = swe_fixstar2_ut(st, jd, flag, xx, err);
-    if (ret < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.fixstar2_ut: %s", err);
-    return pyswe_result(Py_BuildValue("(dddddd)si",
-                         xx[0],xx[1],xx[2],xx[3],xx[4],xx[5],st,ret), err);
+    return pyswe_star_pos(swe_fixstar2_ut, "fixstar2_ut", star, tjd_ut, iflag);
 }
 
 /* swisseph3.fixstar_mag */
@@ -1487,18 +1722,11 @@ PyDoc_STRVAR(pyswe_fixstar_mag__doc__,
 
 static PyObject * pyswe_fixstar_mag FUNCARGS_KEYWDS
 {
-    char *star, st[(SE_MAX_STNAME*2)+1] = {0}, err[256] = {0};
-    int ret;
-    double mag;
     static char *kwlist[] = {"star", NULL};
+    const char *star;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "s", kwlist, &star))
         return NULL;
-    memset(st, 0, (SE_MAX_STNAME*2)+1);
-    strncpy(st, star, SE_MAX_STNAME*2);
-    ret = swe_fixstar_mag(st, &mag, err);
-    if (ret < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.fixstar_mag: %s", err);
-    return pyswe_result(Py_BuildValue("ds", mag, st), err);
+    return pyswe_star_mag(swe_fixstar_mag, "fixstar_mag", star);
 }
 
 /* swisseph3.fixstar_ut */
@@ -1546,20 +1774,14 @@ PyDoc_STRVAR(pyswe_fixstar_ut__doc__,
 
 static PyObject * pyswe_fixstar_ut FUNCARGS_KEYWDS
 {
-    char *star, st[(SE_MAX_STNAME*2)+1] = {0}, err[256] = {0};
-    double jd, xx[6] = {0};
-    int ret, flag = SEFLG_SWIEPH;
     static char *kwlist[] = {"star", "tjdut", "flags", NULL};
+    const char *star;
+    double tjd_ut;
+    int iflag = SEFLG_SWIEPH;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "sd|i", kwlist,
-                                     &star, &jd, &flag))
+            &star, &tjd_ut, &iflag))
         return NULL;
-    memset(st, 0, (SE_MAX_STNAME*2)+1);
-    strncpy(st, star, SE_MAX_STNAME*2);
-    ret = swe_fixstar_ut(st, jd, flag, xx, err);
-    if (ret < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.fixstar_ut: %s", err);
-    return pyswe_result(Py_BuildValue("(dddddd)si",
-                         xx[0],xx[1],xx[2],xx[3],xx[4],xx[5],st,ret), err);
+    return pyswe_star_pos(swe_fixstar_ut, "fixstar_ut", star, tjd_ut, iflag);
 }
 
 /* swisseph3.gauquelin_sector */
@@ -1626,39 +1848,24 @@ PyDoc_STRVAR(pyswe_gauquelin_sector__doc__,
 
 static PyObject * pyswe_gauquelin_sector FUNCARGS_KEYWDS
 {
-    double jd, geopos[3], ret, press = 0.0, temp = 0.0;
-    int i, pl, flag = SEFLG_SWIEPH|SEFLG_TOPOCTR, method;
-    char *star, st[(SE_MAX_STNAME*2)+1] = {0}, err[256] = {0};
-    PyObject *body, *seq;
     static char *kwlist[] = {"tjdut", "body", "method", "geopos", "atpress",
-                             "attemp", "flags", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "dOiO|ddi", kwlist, &jd,
-                                   &body, &method, &seq, &press, &temp, &flag))
+        "attemp", "flags", NULL};
+    double tjd_ut, geopos[3], atpress = 0.0, attemp = 0.0, dgsect;
+    int ipl, imeth, iflag = SEFLG_SWIEPH | SEFLG_TOPOCTR;
+    char starname[PYSWE_STARBUF] = {0}, serr[AS_MAXCH] = {0};
+    PyObject *pybody, *pygeopos;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "dOiO|ddi", kwlist,
+            &tjd_ut, &pybody, &imeth, &pygeopos, &atpress, &attemp, &iflag))
         return NULL;
-    /* extract pl/star */
-    i = py_obj2plstar(body, &pl, &star);
-    if (i > 0) {
-        PyErr_SetString(PyExc_TypeError,
-                        "swisseph3.gauquelin_sector: invalid body type");
+    if (pyswe_body(pybody, &ipl, starname, "gauquelin_sector") < 0
+            || pyswe_doubles(pygeopos, 3, geopos, "gauquelin_sector",
+                "geopos") < 0)
         return NULL;
-    }
-    if (star) {
-        memset(st, 0, (SE_MAX_STNAME*2)+1);
-        strncpy(st, star, SE_MAX_STNAME*2);
-    }
-    /* extract geopos */
-    i = py_seq2d(seq, 3, geopos, err);
-    if (i > 0)
-        return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                "swisseph3.gauquelin_sector: geopos: %s", err);
-    /* set topo params */
-    if (flag & SEFLG_TOPOCTR)
-        swe_set_topo(geopos[0], geopos[1], geopos[2]);
-    i = swe_gauquelin_sector(jd, pl, st, flag, method,
-                             geopos, press, temp, &ret, err);
-    if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.gauquelin_sector: %s", err);
-    return pyswe_result(Py_BuildValue("d", ret), err);
+    pyswe_topo_from(iflag, geopos);
+    if (swe_gauquelin_sector(tjd_ut, ipl, starname, iflag, imeth, geopos,
+            atpress, attemp, &dgsect, serr) < 0)
+        return pyswe_error("gauquelin_sector", serr);
+    return pyswe_result(PyFloat_FromDouble(dgsect), serr);
 }
 
 /* swisseph3.get_ayanamsa */
@@ -1680,11 +1887,11 @@ PyDoc_STRVAR(pyswe_get_ayanamsa__doc__,
 
 static PyObject * pyswe_get_ayanamsa FUNCARGS_KEYWDS
 {
-    double jd;
     static char *kwlist[] = {"tjdet", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &jd))
+    double tjd_et;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &tjd_et))
         return NULL;
-    return Py_BuildValue("d", swe_get_ayanamsa(jd));
+    return PyFloat_FromDouble(swe_get_ayanamsa(tjd_et));
 }
 
 /* swisseph3.get_ayanamsa_ex */
@@ -1714,16 +1921,14 @@ PyDoc_STRVAR(pyswe_get_ayanamsa_ex__doc__,
 
 static PyObject * pyswe_get_ayanamsa_ex FUNCARGS_KEYWDS
 {
-    int i, flags;
-    double jd, daya;
-    char err[256] = {0};
     static char *kwlist[] = {"tjdet", "flags", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "di", kwlist, &jd, &flags))
+    double tjd_et;
+    int iflag;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "di", kwlist,
+            &tjd_et, &iflag))
         return NULL;
-    i = swe_get_ayanamsa_ex(jd, flags, &daya, err);
-    if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.get_ayanamsa_ex: %s", err);
-    return pyswe_result(Py_BuildValue("id", i, daya), err);
+    return pyswe_ayanamsa_ex(swe_get_ayanamsa_ex, "get_ayanamsa_ex", tjd_et,
+        iflag);
 }
 
 /* swisseph3.get_ayanamsa_ex_ut */
@@ -1778,17 +1983,14 @@ PyDoc_STRVAR(pyswe_get_ayanamsa_ex_ut__doc__,
 
 static PyObject * pyswe_get_ayanamsa_ex_ut FUNCARGS_KEYWDS
 {
-    int i, flags;
-    double jd, daya;
-    char err[256] = {0};
     static char *kwlist[] = {"tjdut", "flags", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "di", kwlist, &jd, &flags))
+    double tjd_ut;
+    int iflag;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "di", kwlist,
+            &tjd_ut, &iflag))
         return NULL;
-    i = swe_get_ayanamsa_ex_ut(jd, flags, &daya, err);
-    if (i < 0)
-        return PyErr_Format(pyswe_Error,
-                            "swisseph3.get_ayanamsa_ex_ut: %s", err);
-    return pyswe_result(Py_BuildValue("id", i, daya), err);
+    return pyswe_ayanamsa_ex(swe_get_ayanamsa_ex_ut, "get_ayanamsa_ex_ut",
+        tjd_ut, iflag);
 }
 
 /* swisseph3.get_ayanamsa_name */
@@ -1813,14 +2015,15 @@ PyDoc_STRVAR(pyswe_get_ayanamsa_name__doc__,
 
 static PyObject * pyswe_get_ayanamsa_name FUNCARGS_KEYWDS
 {
-    int mode;
-    char *name = NULL;
     static char *kwlist[] = {"sidmode", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "i", kwlist, &mode))
+    int isidmode;
+    const char *name = NULL;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "i", kwlist, &isidmode))
         return NULL;
     /* swe_get_ayanamsa_name() reads outside its table for mode < 0 */
-    name = mode < 0 ? NULL : (char*) swe_get_ayanamsa_name(mode);
-    return Py_BuildValue("s", name ? name : "");
+    if (isidmode >= 0)
+        name = swe_get_ayanamsa_name(isidmode);
+    return PyUnicode_FromString(name != NULL ? name : "");
 }
 
 /* swisseph3.get_ayanamsa_ut */
@@ -1848,11 +2051,11 @@ PyDoc_STRVAR(pyswe_get_ayanamsa_ut__doc__,
 
 static PyObject * pyswe_get_ayanamsa_ut FUNCARGS_KEYWDS
 {
-    double jd;
     static char *kwlist[] = {"tjdut", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &jd))
+    double tjd_ut;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &tjd_ut))
         return NULL;
-    return Py_BuildValue("d", swe_get_ayanamsa_ut(jd));
+    return PyFloat_FromDouble(swe_get_ayanamsa_ut(tjd_ut));
 }
 
 /* swisseph3.get_current_file_data */
@@ -1893,14 +2096,16 @@ PyDoc_STRVAR(pyswe_get_current_file_data__doc__,
 
 static PyObject * pyswe_get_current_file_data FUNCARGS_KEYWDS
 {
-    int fno, denum = 0;
-    char* path = NULL;
-    double start = 0, end = 0;
-    static char* kwlist[] = {"fno", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "i", kwlist, &fno))
+    static char *kwlist[] = {"fno", NULL};
+    int ifno, denum = 0;
+    double tfstart = 0, tfend = 0;
+    const char *path;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "i", kwlist, &ifno))
         return NULL;
-    path = (char*) swe_get_current_file_data(fno, &start, &end, &denum);
-    return Py_BuildValue("sddi", path ? path : "", start, end, denum);
+    path = swe_get_current_file_data(ifno, &tfstart, &tfend, &denum);
+    if (path == NULL) /* no file of this kind used yet */
+        path = "";
+    return Py_BuildValue("sddi", path, tfstart, tfend, denum);
 }
 
 /* swisseph3.get_library_path */
@@ -1918,9 +2123,9 @@ PyDoc_STRVAR(pyswe_get_library_path__doc__,
 
 static PyObject * pyswe_get_library_path FUNCARGS_SELF
 {
-    char buf[256];
-    memset(buf, 0, sizeof(char) * 256);
-    return Py_BuildValue("s", swe_get_library_path(buf));
+    char path[AS_MAXCH] = {0};
+    swe_get_library_path(path);
+    return PyUnicode_FromString(path);
 }
 
 /* swisseph3.get_planet_name */
@@ -1960,15 +2165,18 @@ PyDoc_STRVAR(pyswe_get_planet_name__doc__,
 
 static PyObject * pyswe_get_planet_name FUNCARGS_KEYWDS
 {
-    int pl;
-    char name[256], spl[128]; /* the library writes up to AS_MAXCH (256) bytes */
     static char *kwlist[] = {"planet", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "i", kwlist, &pl))
+    int ipl;
+    char name[AS_MAXCH] = {0}, number[32];
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "i", kwlist, &ipl))
         return NULL;
-    snprintf(spl, 128, "%d", pl);
-    swe_get_planet_name(pl, name);
-    return Py_BuildValue("s",
-            !strcmp(name, spl) || strstr(name, "not found") ? "" : name);
+    swe_get_planet_name(ipl, name);
+    /* for an unknown body the library gives its number or a text with
+     * "not found"; the wrapper returns "" */
+    snprintf(number, sizeof number, "%d", ipl);
+    if (strcmp(name, number) == 0 || strstr(name, "not found") != NULL)
+        name[0] = '\0';
+    return PyUnicode_FromString(name);
 }
 
 /* swisseph3.get_orbital_elements */
@@ -2048,26 +2256,16 @@ PyDoc_STRVAR(pyswe_get_orbital_elements__doc__,
 
 static PyObject * pyswe_get_orbital_elements FUNCARGS_KEYWDS
 {
-    int i, pl, flg;
-    double jd, dret[50];
-    char err[256] = {0};
     static char *kwlist[] = {"tjdet", "planet", "flags", NULL};
-    if(!PyArg_ParseTupleAndKeywords(args, kwds, "dii", kwlist,
-                                    &jd, &pl, &flg))
+    double tjd_et, dret[50] = {0};
+    int ipl, iflag;
+    char serr[AS_MAXCH] = {0};
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "dii", kwlist,
+            &tjd_et, &ipl, &iflag))
         return NULL;
-    memset(dret, 0, sizeof(double) * 50);
-    i = swe_get_orbital_elements(jd, pl, flg, dret, err);
-    if (i == 0)
-        return pyswe_result(Py_BuildValue(
-            "dddddddddddddddddddddddddddddddddddddddddddddddddd",
-            dret[0],dret[1],dret[2],dret[3],dret[4],dret[5],dret[6],dret[7],
-            dret[8],dret[9],dret[10],dret[11],dret[12],dret[13],dret[14],
-            dret[15],dret[16],dret[17],dret[18],dret[19],dret[20],dret[21],
-            dret[22],dret[23],dret[24],dret[25],dret[26],dret[27],dret[28],
-            dret[29],dret[30],dret[31],dret[32],dret[33],dret[34],dret[35],
-            dret[36],dret[37],dret[38],dret[39],dret[40],dret[41],dret[42],
-            dret[43],dret[44],dret[45],dret[46],dret[47],dret[48],dret[49]), err);
-    return PyErr_Format(pyswe_Error, "swisseph3.get_orbital_elements: %s", err);
+    if (swe_get_orbital_elements(tjd_et, ipl, iflag, dret, serr) != OK)
+        return pyswe_error("get_orbital_elements", serr);
+    return pyswe_result(pyswe_dtuple(dret, 50), serr);
 }
 
 /* swisseph3.get_tid_acc */
@@ -2089,7 +2287,7 @@ PyDoc_STRVAR(pyswe_get_tid_acc__doc__,
 
 static PyObject * pyswe_get_tid_acc FUNCARGS_SELF
 {
-    return Py_BuildValue("d", swe_get_tid_acc());
+    return PyFloat_FromDouble(swe_get_tid_acc());
 }
 
 /* swisseph3.heliacal_pheno_ut */
@@ -2173,51 +2371,27 @@ PyDoc_STRVAR(pyswe_heliacal_pheno_ut__doc__,
 
 static PyObject * pyswe_heliacal_pheno_ut FUNCARGS_KEYWDS
 {
-    double jd, geopos[3], atmo[4], observ[6], dret[50];
-    char err[256] = {0}, *obj;
-    char objname[256] = {0}; /* private copy of obj, see below */
-    int i, evnt, flg;
-    PyObject *o1, *o2, *o3;
     static char *kwlist[] = {"tjdut", "geopos", "atmo", "observer", "objname",
-                             "eventtype", "flags", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "dOOOsii", kwlist, &jd,
-                                     &o1, &o2, &o3, &obj, &evnt, &flg))
+        "eventtype", "flags", NULL};
+    double tjd_ut, geopos[3], datm[4], dobs[6], darr[50] = {0};
+    int type_event, helflag;
+    const char *objname;
+    char object[AS_MAXCH] = {0}, serr[AS_MAXCH] = {0};
+    PyObject *pygeopos, *pyatmo, *pyobserver;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "dOOOsii", kwlist,
+            &tjd_ut, &pygeopos, &pyatmo, &pyobserver, &objname, &type_event,
+            &helflag))
         return NULL;
-    /* extract geopos */
-    i = py_seq2d(o1, 3, geopos, err);
-    if (i > 0)
-        return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                "swisseph3.heliacal_pheno_ut: geopos: %s", err);
-    /* extract atmospheric */
-    i = py_seq2d(o2, 4, atmo, err);
-    if (i > 0)
-        return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                "swisseph3.heliacal_pheno_ut: atmo: %s", err);
-    /* extract observer */
-    i = py_seq2d(o3, 6, observ, err);
-    if (i > 0)
-        return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                              "swisseph3.heliacal_pheno_ut: observer: %s", err);
-    /* the C function may change the object name (swe_vis_limit_mag()
-     * lowercases it); never let it write into the Python string */
-    strncpy(objname, obj, sizeof(objname) - 1);
-    /* set topo params */
-    if (flg & SEFLG_TOPOCTR)
-        swe_set_topo(geopos[0], geopos[1], geopos[2]);
-    memset(dret, 0, sizeof(double) * 50);
-    i = swe_heliacal_pheno_ut(jd, geopos, atmo, observ, objname, evnt,
-                              flg, dret, err);
-    if (i == 0)
-        return pyswe_result(Py_BuildValue(
-        "dddddddddddddddddddddddddddddddddddddddddddddddddd",
-        dret[0],dret[1],dret[2],dret[3],dret[4],dret[5],dret[6],dret[7],dret[8],
-        dret[9],dret[10],dret[11],dret[12],dret[13],dret[14],dret[15],dret[16],
-        dret[17],dret[18],dret[19],dret[20],dret[21],dret[22],dret[23],dret[24],
-        dret[25],dret[26],dret[27],dret[28],dret[29],dret[30],dret[31],dret[32],
-        dret[33],dret[34],dret[35],dret[36],dret[37],dret[38],dret[39],dret[40],
-        dret[41],dret[42],dret[43],dret[44],dret[45],dret[46],dret[47],dret[48],
-        dret[49]), err);
-    return PyErr_Format(pyswe_Error, "swisseph3.heliacal_pheno_ut: %s", err);
+    if (pyswe_heliacal_args(pygeopos, pyatmo, pyobserver, geopos, datm, dobs,
+            "heliacal_pheno_ut") < 0)
+        return NULL;
+    /* a copy: the library may change the name (it lowercases it) */
+    snprintf(object, sizeof object, "%s", objname);
+    pyswe_topo_from(helflag, geopos);
+    if (swe_heliacal_pheno_ut(tjd_ut, geopos, datm, dobs, object, type_event,
+            helflag, darr, serr) != OK)
+        return pyswe_error("heliacal_pheno_ut", serr);
+    return pyswe_result(pyswe_dtuple(darr, 50), serr);
 }
 
 /* swisseph3.heliacal_ut */
@@ -2304,43 +2478,28 @@ PyDoc_STRVAR(pyswe_heliacal_ut__doc__,
 
 static PyObject * pyswe_heliacal_ut FUNCARGS_KEYWDS
 {
-    double jd, geopos[3], atmo[4], observ[6], dret[50];
-    char err[256] = {0}, *obj;
-    char objname[256] = {0}; /* private copy of obj, see below */
-    int i, evnt, flg;
-    PyObject *o1, *o2, *o3;
     static char *kwlist[] = {"tjdut", "geopos", "atmo", "observer", "objname",
-                             "eventtype", "flags", NULL};
+        "eventtype", "flags", NULL};
+    double tjd_start, geopos[3], datm[4], dobs[6], dret[50] = {0};
+    int type_event, iflag;
+    const char *objname;
+    char object[AS_MAXCH] = {0}, serr[AS_MAXCH] = {0};
+    PyObject *pygeopos, *pyatmo, *pyobserver;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "dOOOsii", kwlist,
-                                     &jd, &o1, &o2, &o3, &obj, &evnt, &flg))
+            &tjd_start, &pygeopos, &pyatmo, &pyobserver, &objname,
+            &type_event, &iflag))
         return NULL;
-    /* extract geopos */
-    i = py_seq2d(o1, 3, geopos, err);
-    if (i > 0)
-        return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                    "swisseph3.heliacal_ut: geopos: %s", err);
-    /* extract atmospheric */
-    i = py_seq2d(o2, 4, atmo, err);
-    if (i > 0)
-        return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                    "swisseph3.heliacal_ut: atmo: %s", err);
-    /* extract observer */
-    i = py_seq2d(o3, 6, observ, err);
-    if (i > 0)
-        return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                    "swisseph3.heliacal_ut: observer: %s", err);
-    /* the C function may change the object name (swe_vis_limit_mag()
-     * lowercases it); never let it write into the Python string */
-    strncpy(objname, obj, sizeof(objname) - 1);
-    /* set topo params */
-    if (flg & SEFLG_TOPOCTR)
-        swe_set_topo(geopos[0], geopos[1], geopos[2]);
-    memset(dret, 0, sizeof(double) * 50); /* C may set only dret[0] */
-    i = swe_heliacal_ut(jd, geopos, atmo, observ, objname,
-                        evnt, flg, dret, err);
-    if (i == 0)
-        return pyswe_result(Py_BuildValue("ddd", dret[0], dret[1], dret[2]), err);
-    return PyErr_Format(pyswe_Error, "swisseph3.heliacal_ut: %s", err);
+    if (pyswe_heliacal_args(pygeopos, pyatmo, pyobserver, geopos, datm, dobs,
+            "heliacal_ut") < 0)
+        return NULL;
+    /* a copy: the library may change the name (it lowercases it) */
+    snprintf(object, sizeof object, "%s", objname);
+    pyswe_topo_from(iflag, geopos);
+    /* dret: the library may set only dret[0] */
+    if (swe_heliacal_ut(tjd_start, geopos, datm, dobs, object, type_event,
+            iflag, dret, serr) != OK)
+        return pyswe_error("heliacal_ut", serr);
+    return pyswe_result(pyswe_dtuple(dret, 3), serr);
 }
 
 /* swisseph3.helio_cross */
@@ -2375,18 +2534,15 @@ PyDoc_STRVAR(pyswe_helio_cross__doc__,
 
 static PyObject * pyswe_helio_cross FUNCARGS_KEYWDS
 {
-    int pl, flags = SEFLG_SWIEPH, backw = 0;
-    double x2, jd, jdcross;
-    char err[256] = {0};
-    static char* kwlist[] = {"planet", "x2cross", "tjdet", "flags",
-                             "backwards", NULL};
+    static char *kwlist[] = {"planet", "x2cross", "tjdet", "flags",
+        "backwards", NULL};
+    double x2cross, tjd_et;
+    int ipl, iflag = SEFLG_SWIEPH, backwards = 0;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "idd|ii", kwlist,
-                                     &pl, &x2, &jd, &flags, &backw))
+            &ipl, &x2cross, &tjd_et, &iflag, &backwards))
         return NULL;
-    backw = backw ? -1 : 1;
-    if (swe_helio_cross(pl, x2, jd, flags, backw, &jdcross, err))
-        return PyErr_Format(pyswe_Error, "swisseph3.helio_cross: %s", err);
-    return pyswe_result(Py_BuildValue("d", jdcross), err);
+    return pyswe_helio(swe_helio_cross, "helio_cross", ipl, x2cross, tjd_et,
+        iflag, backwards);
 }
 
 /* swisseph3.helio_cross_ut */
@@ -2438,18 +2594,15 @@ PyDoc_STRVAR(pyswe_helio_cross_ut__doc__,
 
 static PyObject * pyswe_helio_cross_ut FUNCARGS_KEYWDS
 {
-    int pl, flags = SEFLG_SWIEPH, backw = 0;
-    double x2, jd, jdcross;
-    char err[256] = {0};
-    static char* kwlist[] = {"planet", "x2cross", "tjdut", "flags",
-                             "backwards", NULL};
+    static char *kwlist[] = {"planet", "x2cross", "tjdut", "flags",
+        "backwards", NULL};
+    double x2cross, tjd_ut;
+    int ipl, iflag = SEFLG_SWIEPH, backwards = 0;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "idd|ii", kwlist,
-                                     &pl, &x2, &jd, &flags, &backw))
+            &ipl, &x2cross, &tjd_ut, &iflag, &backwards))
         return NULL;
-    backw = backw ? -1 : 1;
-    if (swe_helio_cross_ut(pl, x2, jd, flags, backw, &jdcross, err))
-        return PyErr_Format(pyswe_Error, "swisseph3.helio_cross_ut: %s", err);
-    return pyswe_result(Py_BuildValue("d", jdcross), err);
+    return pyswe_helio(swe_helio_cross_ut, "helio_cross_ut", ipl, x2cross,
+        tjd_ut, iflag, backwards);
 }
 
 /* swisseph3.house_name */
@@ -2477,14 +2630,19 @@ PyDoc_STRVAR(pyswe_house_name__doc__,
 
 static PyObject * pyswe_house_name FUNCARGS_KEYWDS
 {
-    char h, *nam;
     static char *kwlist[] = {"hsys", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "c", kwlist, &h))
+    char hsys; /* format "c" fills a char */
+    const char *name;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "c", kwlist, &hsys))
         return NULL;
-    if (h != 'i')
-        h = toupper(h);
-    nam = (char*) swe_house_name(h);
-    return Py_BuildValue("s", h != 'P' && !strcmp(nam, "Placidus") ? "" : nam);
+    /* the library takes house system letters in upper case, except 'i' */
+    if (hsys != 'i')
+        hsys = toupper(hsys);
+    name = swe_house_name(hsys);
+    /* for an unknown letter the library gives "Placidus"; return "" */
+    if (hsys != 'P' && strcmp(name, "Placidus") == 0)
+        name = "";
+    return PyUnicode_FromString(name);
 }
 
 /* swisseph3.house_pos */
@@ -2543,24 +2701,21 @@ PyDoc_STRVAR(pyswe_house_pos__doc__,
 
 static PyObject * pyswe_house_pos FUNCARGS_KEYWDS
 {
-    double armc, lat, obl, res, obj[2] = {0.0, 0.0};
-    int i;
+    static char *kwlist[] = {"armc", "geolat", "eps", "objcoord", "hsys",
+        NULL};
+    double armc, geolat, eps, xpin[2] = {0}, hpos;
     char hsys = 'P'; /* format "c" fills a char */
-    char err[256] = {0};
-    PyObject* coord;
-    static char *kwlist[] = {"armc", "geolat", "eps", "objcoord", "hsys", NULL};
+    char serr[AS_MAXCH] = {0};
+    PyObject *pycoord;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "dddO|c", kwlist,
-                                     &armc, &lat, &obl, &coord, &hsys))
+            &armc, &geolat, &eps, &pycoord, &hsys))
         return NULL;
-    /* extract coord */
-    i = py_seq2d(coord, 2, obj, err);
-    if (i > 0)
-        return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                    "swisseph3.house_pos: objcoord: %s", err);
-    res = swe_house_pos(armc, lat, obl, hsys, obj, err);
-    if (res < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.house_pos: %s", err);
-    return pyswe_result(Py_BuildValue("d", res), err);
+    if (pyswe_doubles(pycoord, 2, xpin, "house_pos", "objcoord") < 0)
+        return NULL;
+    hpos = swe_house_pos(armc, geolat, eps, hsys, xpin, serr);
+    if (hpos < 0)
+        return pyswe_error("house_pos", serr);
+    return pyswe_result(PyFloat_FromDouble(hpos), serr);
 }
 
 /* swisseph3.houses */
@@ -2654,26 +2809,23 @@ PyDoc_STRVAR(pyswe_houses__doc__,
 
 static PyObject * pyswe_houses FUNCARGS_KEYWDS
 {
-    double jd, lat, lon, cusps[37] = {0}, ascmc[10] = {0};
-    int ret;
-    char hsys = 'P'; /* format "c" fills a char */
-    char err[256] = {0};
     static char *kwlist[] = {"tjdut", "lat", "lon", "hsys", NULL};
+    double tjd_ut, geolat, geolon, cusps[37] = {0}, ascmc[10] = {0};
+    double cusps2[37], ascmc2[10];
+    char hsys = 'P'; /* format "c" fills a char */
+    char serr[AS_MAXCH] = {0};
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "ddd|c", kwlist,
-                                     &jd, &lat, &lon, &hsys))
+            &tjd_ut, &geolat, &geolon, &hsys))
         return NULL;
-    ret = swe_houses(jd, lat, lon, hsys, cusps, ascmc);
-    if (ret < 0) {
+    if (swe_houses(tjd_ut, geolat, geolon, hsys, cusps, ascmc) < 0) {
         /* Porphyry cusps or all 0, see pyswe_cusps_are_zero(); this C
          * function gives no reason, the _ex2 function gives it in serr */
-        double c2[37], a2[10];
-        swe_houses_ex2(jd, 0, lat, lon, hsys, c2, a2, NULL, NULL, err);
+        swe_houses_ex2(tjd_ut, 0, geolat, geolon, hsys, cusps2, ascmc2,
+            NULL, NULL, serr);
         if (pyswe_cusps_are_zero(cusps))
-            return PyErr_Format(pyswe_Error, "swisseph3.houses: %s", err);
+            return pyswe_error("houses", serr);
     }
-    return pyswe_result(Py_BuildValue("(NN)",
-                                      pyswe_dtuple(cusps, pyswe_ncusps(hsys)),
-                                      pyswe_dtuple(ascmc, 8)), err);
+    return pyswe_houses_result(cusps, ascmc, hsys, serr);
 }
 
 /* swisseph3.houses_armc */
@@ -2728,28 +2880,26 @@ PyDoc_STRVAR(pyswe_houses_armc__doc__,
 
 static PyObject * pyswe_houses_armc FUNCARGS_KEYWDS
 {
-    double armc, lat, obl, cusps[37] = {0}, ascmc[10] = {0};
-    int ret;
-    char hsys = 'P'; /* format "c" fills a char */
-    char err[256] = {0};
-    ascmc[9] = 0; /* sunshine hsys */
     static char *kwlist[] = {"armc", "lat", "eps", "hsys", "ascmc9", NULL};
+    double armc, geolat, eps, sun_decl = 0.0;
+    double cusps[37] = {0}, ascmc[10] = {0}, cusps2[37], ascmc2[10];
+    char hsys = 'P'; /* format "c" fills a char */
+    char serr[AS_MAXCH] = {0};
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "ddd|cd", kwlist,
-                                     &armc, &lat, &obl, &hsys, &ascmc[9]))
+            &armc, &geolat, &eps, &hsys, &sun_decl))
         return NULL;
-    ret = swe_houses_armc(armc, lat, obl, hsys, cusps, ascmc);
-    if (ret < 0) {
+    /* the Sunshine houses take the declination of the Sun in ascmc[9] */
+    ascmc[9] = sun_decl;
+    if (swe_houses_armc(armc, geolat, eps, hsys, cusps, ascmc) < 0) {
         /* Porphyry cusps or all 0, see pyswe_cusps_are_zero(); this C
          * function gives no reason, the _ex2 function gives it in serr */
-        double c2[37], a2[10];
-        a2[9] = ascmc[9];
-        swe_houses_armc_ex2(armc, lat, obl, hsys, c2, a2, NULL, NULL, err);
+        ascmc2[9] = ascmc[9];
+        swe_houses_armc_ex2(armc, geolat, eps, hsys, cusps2, ascmc2, NULL,
+            NULL, serr);
         if (pyswe_cusps_are_zero(cusps))
-            return PyErr_Format(pyswe_Error, "swisseph3.houses_armc: %s", err);
+            return pyswe_error("houses_armc", serr);
     }
-    return pyswe_result(Py_BuildValue("(NN)",
-                                      pyswe_dtuple(cusps, pyswe_ncusps(hsys)),
-                                      pyswe_dtuple(ascmc, 8)), err);
+    return pyswe_houses_result(cusps, ascmc, hsys, serr);
 }
 
 /* swisseph3.houses_armc_ex2 */
@@ -2785,25 +2935,27 @@ PyDoc_STRVAR(pyswe_houses_armc_ex2__doc__,
 
 static PyObject * pyswe_houses_armc_ex2 FUNCARGS_KEYWDS
 {
-    double armc, lat, obl, cusps[37] = {0}, ascmc[10] = {0}, cuspspeed[37] = {0}, ascmcspeed[10] = {0};
-    int ret;
-    char hsys = 'P'; /* format "c" fills a char */
-    char err[256] = {0};
-    ascmc[9] = 0; /* sunshine hsys */
     static char *kwlist[] = {"armc", "lat", "eps", "hsys", "ascmc9", NULL};
+    double armc, geolat, eps, sun_decl = 0.0;
+    double cusps[37] = {0}, ascmc[10] = {0};
+    double cusp_speed[37] = {0}, ascmc_speed[10] = {0};
+    int ncusps;
+    char hsys = 'P'; /* format "c" fills a char */
+    char serr[AS_MAXCH] = {0};
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "ddd|cd", kwlist,
-                                     &armc, &lat, &obl, &hsys, &ascmc[9]))
+            &armc, &geolat, &eps, &hsys, &sun_decl))
         return NULL;
-    ret = swe_houses_armc_ex2(armc, lat, obl, hsys, cusps, ascmc,
-                              cuspspeed, ascmcspeed, err);
+    /* the Sunshine houses take the declination of the Sun in ascmc[9] */
+    ascmc[9] = sun_decl;
     /* Porphyry cusps (reason in serr) or all 0, see pyswe_cusps_are_zero() */
-    if (ret < 0 && pyswe_cusps_are_zero(cusps))
-        return PyErr_Format(pyswe_Error, "swisseph3.houses_armc_ex2: %s", err);
+    if (swe_houses_armc_ex2(armc, geolat, eps, hsys, cusps, ascmc,
+            cusp_speed, ascmc_speed, serr) < 0 && pyswe_cusps_are_zero(cusps))
+        return pyswe_error("houses_armc_ex2", serr);
+    ncusps = pyswe_ncusps(hsys);
     return pyswe_result(Py_BuildValue("(NNNN)",
-                                      pyswe_dtuple(cusps, pyswe_ncusps(hsys)),
-                                      pyswe_dtuple(ascmc, 8),
-                                      pyswe_dtuple(cuspspeed, pyswe_ncusps(hsys)),
-                                      pyswe_dtuple(ascmcspeed, 8)), err);
+        pyswe_dtuple(cusps, ncusps), pyswe_dtuple(ascmc, 8),
+        pyswe_dtuple(cusp_speed, ncusps), pyswe_dtuple(ascmc_speed, 8)),
+        serr);
 }
 
 /* swisseph3.houses_ex */
@@ -2845,26 +2997,25 @@ PyDoc_STRVAR(pyswe_houses_ex__doc__,
 
 static PyObject * pyswe_houses_ex FUNCARGS_KEYWDS
 {
-    double jd, lat, lon, cusps[37] = {0}, ascmc[10] = {0};
-    int ret, flag = 0;
-    char hsys = 'P'; /* format "c" fills a char */
-    char err[256] = {0};
     static char *kwlist[] = {"tjdut", "lat", "lon", "hsys", "flags", NULL};
+    double tjd_ut, geolat, geolon, cusps[37] = {0}, ascmc[10] = {0};
+    double cusps2[37], ascmc2[10];
+    int iflag = 0;
+    char hsys = 'P'; /* format "c" fills a char */
+    char serr[AS_MAXCH] = {0};
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "ddd|ci", kwlist,
-                                     &jd, &lat, &lon, &hsys, &flag))
+            &tjd_ut, &geolat, &geolon, &hsys, &iflag))
         return NULL;
-    ret = swe_houses_ex(jd, flag, lat, lon, hsys, cusps, ascmc);
-    if (ret < 0) {
+    if (swe_houses_ex(tjd_ut, iflag, geolat, geolon, hsys, cusps,
+            ascmc) < 0) {
         /* Porphyry cusps or all 0, see pyswe_cusps_are_zero(); this C
          * function gives no reason, the _ex2 function gives it in serr */
-        double c2[37], a2[10];
-        swe_houses_ex2(jd, flag, lat, lon, hsys, c2, a2, NULL, NULL, err);
+        swe_houses_ex2(tjd_ut, iflag, geolat, geolon, hsys, cusps2, ascmc2,
+            NULL, NULL, serr);
         if (pyswe_cusps_are_zero(cusps))
-            return PyErr_Format(pyswe_Error, "swisseph3.houses_ex: %s", err);
+            return pyswe_error("houses_ex", serr);
     }
-    return pyswe_result(Py_BuildValue("(NN)",
-                                      pyswe_dtuple(cusps, pyswe_ncusps(hsys)),
-                                      pyswe_dtuple(ascmc, 8)), err);
+    return pyswe_houses_result(cusps, ascmc, hsys, serr);
 }
 
 /* swisseph3.houses_ex2 */
@@ -2912,24 +3063,26 @@ PyDoc_STRVAR(pyswe_houses_ex2__doc__,
 
 static PyObject * pyswe_houses_ex2 FUNCARGS_KEYWDS
 {
-    double jd, lat, lon, cusps[37] = {0}, ascmc[10] = {0}, cuspspeed[37] = {0}, ascmcspeed[10] = {0};
-    int ret, flag = 0;
-    char hsys = 'P'; /* format "c" fills a char */
-    char err[256] = {0};
     static char *kwlist[] = {"tjdut", "lat", "lon", "hsys", "flags", NULL};
+    double tjd_ut, geolat, geolon;
+    double cusps[37] = {0}, ascmc[10] = {0};
+    double cusp_speed[37] = {0}, ascmc_speed[10] = {0};
+    int iflag = 0, rc, ncusps;
+    char hsys = 'P'; /* format "c" fills a char */
+    char serr[AS_MAXCH] = {0};
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "ddd|ci", kwlist,
-                                     &jd, &lat, &lon, &hsys, &flag))
+            &tjd_ut, &geolat, &geolon, &hsys, &iflag))
         return NULL;
-    ret = swe_houses_ex2(jd, flag, lat, lon, hsys, cusps, ascmc,
-                         cuspspeed, ascmcspeed, err);
+    rc = swe_houses_ex2(tjd_ut, iflag, geolat, geolon, hsys, cusps, ascmc,
+        cusp_speed, ascmc_speed, serr);
     /* Porphyry cusps (reason in serr) or all 0, see pyswe_cusps_are_zero() */
-    if (ret < 0 && pyswe_cusps_are_zero(cusps))
-        return PyErr_Format(pyswe_Error, "swisseph3.houses_ex2: %s", err);
+    if (rc < 0 && pyswe_cusps_are_zero(cusps))
+        return pyswe_error("houses_ex2", serr);
+    ncusps = pyswe_ncusps(hsys);
     return pyswe_result(Py_BuildValue("(NNNN)",
-                                      pyswe_dtuple(cusps, pyswe_ncusps(hsys)),
-                                      pyswe_dtuple(ascmc, 8),
-                                      pyswe_dtuple(cuspspeed, pyswe_ncusps(hsys)),
-                                      pyswe_dtuple(ascmcspeed, 8)), err);
+        pyswe_dtuple(cusps, ncusps), pyswe_dtuple(ascmc, 8),
+        pyswe_dtuple(cusp_speed, ncusps), pyswe_dtuple(ascmc_speed, 8)),
+        serr);
 }
 
 /* swisseph3.jdet_to_utc */
@@ -2968,16 +3121,13 @@ PyDoc_STRVAR(pyswe_jdet_to_utc__doc__,
 
 static PyObject * pyswe_jdet_to_utc FUNCARGS_KEYWDS
 {
-    int y, m, d, h, mi, flg = SE_GREG_CAL;
-    double s, et;
     static char *kwlist[] = {"tjdet", "cal", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d|i", kwlist, &et, &flg))
+    double tjd_et;
+    int gregflag = SE_GREG_CAL;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d|i", kwlist,
+            &tjd_et, &gregflag))
         return NULL;
-    if (flg != SE_GREG_CAL && flg != SE_JUL_CAL)
-        return PyErr_Format(PyExc_ValueError,
-                            "swisseph3.jdet_to_utc: invalid calendar (%d)", flg);
-    swe_jdet_to_utc(et, flg, &y, &m, &d, &h, &mi, &s);
-    return Py_BuildValue("iiiiid", y, m, d, h, mi, s);
+    return pyswe_to_utc(swe_jdet_to_utc, "jdet_to_utc", tjd_et, gregflag);
 }
 
 /* swisseph3.jdut1_to_utc */
@@ -3014,16 +3164,13 @@ PyDoc_STRVAR(pyswe_jdut1_to_utc__doc__,
 
 static PyObject * pyswe_jdut1_to_utc FUNCARGS_KEYWDS
 {
-    int y, m, d, h, mi, flg = SE_GREG_CAL;
-    double s, ut;
     static char *kwlist[] = {"tjdut", "cal", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d|i", kwlist, &ut, &flg))
+    double tjd_ut;
+    int gregflag = SE_GREG_CAL;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d|i", kwlist,
+            &tjd_ut, &gregflag))
         return NULL;
-    if (flg != SE_GREG_CAL && flg != SE_JUL_CAL)
-        return PyErr_Format(PyExc_ValueError,
-                           "swisseph3.jdut1_to_utc: invalid calendar (%d)", flg);
-    swe_jdut1_to_utc(ut, flg, &y, &m, &d, &h, &mi, &s);
-    return Py_BuildValue("iiiiid", y, m, d, h, mi, s);
+    return pyswe_to_utc(swe_jdut1_to_utc, "jdut1_to_utc", tjd_ut, gregflag);
 }
 
 /* swisseph3.julday */
@@ -3066,17 +3213,15 @@ PyDoc_STRVAR(pyswe_julday__doc__,
 
 static PyObject * pyswe_julday FUNCARGS_KEYWDS
 {
-    int year, month, day;
-    double hour = 12.0;
-    int cal = SE_GREG_CAL;
     static char *kwlist[] = {"year", "month", "day", "hour", "cal", NULL};
+    int year, month, day, gregflag = SE_GREG_CAL;
+    double hour = 12.0;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "iii|di", kwlist,
-                                     &year, &month, &day, &hour, &cal))
+            &year, &month, &day, &hour, &gregflag))
         return NULL;
-    if (cal != SE_GREG_CAL && cal != SE_JUL_CAL)
-        return PyErr_Format(PyExc_ValueError,
-                            "swisseph3.julday: invalid calendar (%d)", cal);
-    return Py_BuildValue("d", swe_julday(year, month, day, hour, cal));
+    if (pyswe_check_cal(gregflag, "julday") < 0)
+        return NULL;
+    return PyFloat_FromDouble(swe_julday(year, month, day, hour, gregflag));
 }
 
 /* swisseph3.lat_to_lmt */
@@ -3115,16 +3260,12 @@ PyDoc_STRVAR(pyswe_lat_to_lmt__doc__,
 
 static PyObject * pyswe_lat_to_lmt FUNCARGS_KEYWDS
 {
-    int i;
-    double jd, lon, ret;
-    char err[256] = {0};
-    static char *kwlist[] = {"tjdlat", "geolon" , NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "dd", kwlist, &jd, &lon))
+    static char *kwlist[] = {"tjdlat", "geolon", NULL};
+    double tjd_lat, geolon;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "dd", kwlist,
+            &tjd_lat, &geolon))
         return NULL;
-    i = swe_lat_to_lmt(jd, lon, &ret, err);
-    if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.lat_to_lmt: %s", err);
-    return pyswe_result(Py_BuildValue("d", ret), err);
+    return pyswe_lmt(swe_lat_to_lmt, "lat_to_lmt", tjd_lat, geolon);
 }
 
 /* swisseph3.lmt_to_lat */
@@ -3158,16 +3299,12 @@ PyDoc_STRVAR(pyswe_lmt_to_lat__doc__,
 
 static PyObject * pyswe_lmt_to_lat FUNCARGS_KEYWDS
 {
-    int i;
-    double jd, lon, ret;
-    char err[256] = {0};
-    static char *kwlist[] = {"tjdlmt", "geolon" , NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "dd", kwlist, &jd, &lon))
+    static char *kwlist[] = {"tjdlmt", "geolon", NULL};
+    double tjd_lmt, geolon;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "dd", kwlist,
+            &tjd_lmt, &geolon))
         return NULL;
-    i = swe_lmt_to_lat(jd, lon, &ret, err);
-    if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.lmt_to_lat: %s", err);
-    return pyswe_result(Py_BuildValue("d", ret), err);
+    return pyswe_lmt(swe_lmt_to_lat, "lmt_to_lat", tjd_lmt, geolon);
 }
 
 /* swisseph3.lun_eclipse_how */
@@ -3226,30 +3363,15 @@ PyDoc_STRVAR(pyswe_lun_eclipse_how__doc__,
 
 static PyObject * pyswe_lun_eclipse_how FUNCARGS_KEYWDS
 {
-    double jd, geopos[3];
-    double attr[20] = {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
-    int i, flag = SEFLG_SWIEPH;
-    char err[256] = {0};
-    PyObject *gp;
     static char *kwlist[] = {"tjdut", "geopos", "flags", NULL};
+    double tjd_ut;
+    int ifl = SEFLG_SWIEPH;
+    PyObject *pygeopos;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "dO|i", kwlist,
-                                     &jd, &gp, &flag))
+            &tjd_ut, &pygeopos, &ifl))
         return NULL;
-    /* extract geopos */
-    i = py_seq2d(gp, 3, geopos, err);
-    if (i > 0)
-        return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                "swisseph3.lun_eclipse_how: geopos: %s", err);
-    /* setting topo params */
-    if (flag & SEFLG_TOPOCTR)
-        swe_set_topo(geopos[0], geopos[1], geopos[2]);
-    i = swe_lun_eclipse_how(jd, flag, geopos, attr, err);
-    if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.lun_eclipse_how: %s", err);
-    return pyswe_result(Py_BuildValue("i(dddddddddddddddddddd)", i,attr[0],attr[1],attr[2],
-        attr[3],attr[4],attr[5],attr[6],attr[7],attr[8],attr[9],attr[10],
-        attr[11],attr[12],attr[13],attr[14],attr[15],attr[16],attr[17],
-        attr[18],attr[19]), err);
+    return pyswe_eclipse_how(swe_lun_eclipse_how, "lun_eclipse_how", tjd_ut,
+        ifl, pygeopos);
 }
 
 /* swisseph3.lun_eclipse_when */
@@ -3304,18 +3426,14 @@ PyDoc_STRVAR(pyswe_lun_eclipse_when__doc__,
 
 static PyObject * pyswe_lun_eclipse_when FUNCARGS_KEYWDS
 {
-    double jd, tret[10] = {0,0,0,0,0,0,0,0,0,0};
-    int i, ecltype = 0, backw = 0, flag = SEFLG_SWIEPH;
-    char err[256] = {0};
     static char *kwlist[] = {"tjdut", "flags", "ecltype", "backwards", NULL};
+    double tjd_start;
+    int ifl = SEFLG_SWIEPH, ifltype = 0, backward = 0;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "d|iii", kwlist,
-                                     &jd, &flag, &ecltype, &backw))
+            &tjd_start, &ifl, &ifltype, &backward))
         return NULL;
-    i = swe_lun_eclipse_when(jd, flag, ecltype, tret, backw, err);
-    if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.lun_eclipse_when: %s", err);
-    return pyswe_result(Py_BuildValue("i(dddddddddd)", i,tret[0],tret[1],tret[2],tret[3],
-                         tret[4],tret[5],tret[6],tret[7],tret[8],tret[9]), err);
+    return pyswe_eclipse_glob(swe_lun_eclipse_when, "lun_eclipse_when",
+        tjd_start, ifl, ifltype, backward);
 }
 
 /* swisseph3.lun_eclipse_when_loc */
@@ -3379,32 +3497,15 @@ PyDoc_STRVAR(pyswe_lun_eclipse_when_loc__doc__,
 
 static PyObject * pyswe_lun_eclipse_when_loc FUNCARGS_KEYWDS
 {
-    double jd, geopos[3], tret[10] = {0,0,0,0,0,0,0,0,0,0};
-    double attr[20] = {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
-    int i, backw = 0, flag = SEFLG_SWIEPH;
-    char err[256] = {0};
-    PyObject *gp;
     static char *kwlist[] = {"tjdut", "geopos", "flags", "backwards", NULL};
+    double tjd_start;
+    int ifl = SEFLG_SWIEPH, backward = 0;
+    PyObject *pygeopos;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "dO|ii", kwlist,
-                                     &jd, &gp, &flag, &backw))
+            &tjd_start, &pygeopos, &ifl, &backward))
         return NULL;
-    /* extract geopos */
-    i = py_seq2d(gp, 3, geopos, err);
-    if (i > 0)
-        return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                            "swisseph3.lun_eclipse_when_loc: geopos: %s", err);
-    /* set topo params */
-    if (flag & SEFLG_TOPOCTR)
-        swe_set_topo(geopos[0], geopos[1], geopos[2]);
-    i = swe_lun_eclipse_when_loc(jd, flag, geopos, tret, attr, backw, err);
-    if (i < 0)
-        return PyErr_Format(pyswe_Error,
-                            "swisseph3.lun_eclipse_when_loc: %s", err);
-    return pyswe_result(Py_BuildValue("i(dddddddddd)(dddddddddddddddddddd)", i,tret[0],
-        tret[1],tret[2],tret[3],tret[4],tret[5],tret[6],tret[7],tret[8],tret[9],
-        attr[0],attr[1],attr[2],attr[3],attr[4],attr[5],attr[6],attr[7],
-        attr[8],attr[9],attr[10],attr[11],attr[12],attr[13],attr[14],attr[15],
-        attr[16],attr[17],attr[18],attr[19]), err);
+    return pyswe_eclipse_loc(swe_lun_eclipse_when_loc,
+        "lun_eclipse_when_loc", tjd_start, ifl, pygeopos, backward);
 }
 
 /* swisseph3.lun_occult_when_glob */
@@ -3478,32 +3579,23 @@ PyDoc_STRVAR(pyswe_lun_occult_when_glob__doc__,
 
 static PyObject * pyswe_lun_occult_when_glob FUNCARGS_KEYWDS
 {
-    double jd, tret[10] = {0,0,0,0,0,0,0,0,0,0};
-    int i, pl, ecltype = 0, backw = 0, flag = SEFLG_SWIEPH;
-    char *star, st[(SE_MAX_STNAME*2)+1] = {0}, err[256] = {0};
-    PyObject *body;
     static char *kwlist[] = {"tjdut", "body", "flags", "ecltype",
-                             "backwards", NULL};
+        "backwards", NULL};
+    double tjd_start, tret[10] = {0};
+    int ipl, ifl = SEFLG_SWIEPH, ifltype = 0, backward = 0, rc;
+    char starname[PYSWE_STARBUF] = {0}, serr[AS_MAXCH] = {0};
+    PyObject *pybody;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "dO|iii", kwlist,
-                                     &jd, &body, &flag, &ecltype, &backw))
+            &tjd_start, &pybody, &ifl, &ifltype, &backward))
         return NULL;
-    /* extract pl/star */
-    i = py_obj2plstar(body, &pl, &star);
-    if (i > 0) {
-        PyErr_SetString(PyExc_TypeError,
-                        "swisseph3.lun_occult_when_glob: invalid body type");
+    if (pyswe_body(pybody, &ipl, starname, "lun_occult_when_glob") < 0)
         return NULL;
-    }
-    if (star) {
-        memset(st, 0, (SE_MAX_STNAME*2)+1);
-        strncpy(st, star, SE_MAX_STNAME*2);
-    }
-    i = swe_lun_occult_when_glob(jd, pl, st, flag, ecltype, tret, backw, err);
-    if (i < 0)
-        return PyErr_Format(pyswe_Error,
-                            "swisseph3.lun_occult_when_glob: %s", err);
-    return pyswe_result(Py_BuildValue("i(dddddddddd)", i,tret[0],tret[1],tret[2],tret[3],
-                         tret[4],tret[5],tret[6],tret[7],tret[8],tret[9]), err);
+    rc = swe_lun_occult_when_glob(tjd_start, ipl, starname, ifl, ifltype,
+        tret, backward, serr);
+    if (rc < 0)
+        return pyswe_error("lun_occult_when_glob", serr);
+    return pyswe_result(Py_BuildValue("iN", rc, pyswe_dtuple(tret, 10)),
+        serr);
 }
 
 /* swisseph3.lun_occult_when_loc */
@@ -3596,46 +3688,26 @@ PyDoc_STRVAR(pyswe_lun_occult_when_loc__doc__,
 
 static PyObject * pyswe_lun_occult_when_loc FUNCARGS_KEYWDS
 {
-    double jd, tret[10] = {0,0,0,0,0,0,0,0,0,0};
-    double attr[20] = {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
-    double geopos[3];
-    int i, pl, backw = 0, flag = SEFLG_SWIEPH;
-    char *star, st[(SE_MAX_STNAME*2)+1] = {0}, err[256] = {0};
-    PyObject *body, *gp;
     static char *kwlist[] = {"tjdut", "body", "geopos", "flags",
-                             "backwards", NULL};
+        "backwards", NULL};
+    double tjd_start, geopos[3], tret[10] = {0}, attr[20] = {0};
+    int ipl, ifl = SEFLG_SWIEPH, backward = 0, rc;
+    char starname[PYSWE_STARBUF] = {0}, serr[AS_MAXCH] = {0};
+    PyObject *pybody, *pygeopos;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "dOO|ii", kwlist,
-                                     &jd, &body, &gp, &flag, &backw))
+            &tjd_start, &pybody, &pygeopos, &ifl, &backward))
         return NULL;
-    /* extract pl/star */
-    i = py_obj2plstar(body, &pl, &star);
-    if (i > 0) {
-        PyErr_SetString(PyExc_TypeError,
-            "swisseph3.lun_occult_when_loc: invalid body type");
+    if (pyswe_body(pybody, &ipl, starname, "lun_occult_when_loc") < 0
+            || pyswe_doubles(pygeopos, 3, geopos, "lun_occult_when_loc",
+                "geopos") < 0)
         return NULL;
-    }
-    if (star) {
-        memset(st, 0, (SE_MAX_STNAME*2)+1);
-        strncpy(st, star, SE_MAX_STNAME*2);
-    }
-    /* extract geopos */
-    i = py_seq2d(gp, 3, geopos, err);
-    if (i > 0)
-        return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                            "swisseph3.lun_occult_when_loc: geopos: %s", err);
-    /* set topo params */
-    if (flag & SEFLG_TOPOCTR)
-        swe_set_topo(geopos[0], geopos[1], geopos[2]);
-    i = swe_lun_occult_when_loc(jd, pl, st, flag, geopos, tret,
-                                attr, backw, err);
-    if (i < 0)
-        return PyErr_Format(pyswe_Error,
-                            "swisseph3.lun_occult_when_loc: %s", err);
-    return pyswe_result(Py_BuildValue("i(dddddddddd)(dddddddddddddddddddd)", i,tret[0],
-        tret[1],tret[2],tret[3],tret[4],tret[5],tret[6],tret[7],tret[8],tret[9],
-        attr[0],attr[1],attr[2],attr[3],attr[4],attr[5],attr[6],attr[7],attr[8],
-        attr[9],attr[10],attr[11],attr[12],attr[13],attr[14],attr[15],attr[16],
-        attr[17],attr[18],attr[19]), err);
+    pyswe_topo_from(ifl, geopos);
+    rc = swe_lun_occult_when_loc(tjd_start, ipl, starname, ifl, geopos,
+        tret, attr, backward, serr);
+    if (rc < 0)
+        return pyswe_error("lun_occult_when_loc", serr);
+    return pyswe_result(Py_BuildValue("iNN", rc, pyswe_dtuple(tret, 10),
+        pyswe_dtuple(attr, 20)), serr);
 }
 
 /* swisseph3.lun_occult_where */
@@ -3686,34 +3758,22 @@ PyDoc_STRVAR(pyswe_lun_occult_where__doc__,
 
 static PyObject * pyswe_lun_occult_where FUNCARGS_KEYWDS
 {
-    double jd, geopos[10] = {0,0,0,0,0,0,0,0,0,0};
-    double attr[20] = {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
-    int i, pl = 0, flag = SEFLG_SWIEPH;
-    char *star = NULL, st[(SE_MAX_STNAME*2)+1] = {0}, err[256] = {0};
-    PyObject *body;
     static char *kwlist[] = {"tjdut", "body", "flags", NULL};
+    double tjd_ut, geopos[10] = {0}, attr[20] = {0};
+    int ipl = 0, ifl = SEFLG_SWIEPH, rc;
+    char starname[PYSWE_STARBUF] = {0}, serr[AS_MAXCH] = {0};
+    PyObject *pybody;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "dO|i", kwlist,
-                                     &jd, &body, &flag))
+            &tjd_ut, &pybody, &ifl))
         return NULL;
-    /* extract pl/star */
-    i = py_obj2plstar(body, &pl, &star);
-    if (i > 0) {
-        PyErr_SetString(PyExc_TypeError,
-                        "swisseph3.lun_occult_where: invalid body type");
+    if (pyswe_body(pybody, &ipl, starname, "lun_occult_where") < 0)
         return NULL;
-    }
-    if (star) {
-        memset(st, 0, (SE_MAX_STNAME*2)+1);
-        strncpy(st, star, SE_MAX_STNAME*2);
-    }
-    i = swe_lun_occult_where(jd, pl, st, flag, geopos, attr, err);
-    if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.lun_occult_where: %s", err);
-    return pyswe_result(Py_BuildValue("i(dddddddddd)(dddddddddddddddddddd)", i,geopos[0],
-        geopos[1],geopos[2],geopos[3],geopos[4],geopos[5],geopos[6],geopos[7],
-        geopos[8],geopos[9],attr[0],attr[1],attr[2],attr[3],attr[4],attr[5],
-        attr[6],attr[7],attr[8],attr[9],attr[10],attr[11],attr[12],attr[13],
-        attr[14],attr[15],attr[16],attr[17],attr[18],attr[19]), err);
+    rc = swe_lun_occult_where(tjd_ut, ipl, starname, ifl, geopos, attr,
+        serr);
+    if (rc < 0)
+        return pyswe_error("lun_occult_where", serr);
+    return pyswe_result(Py_BuildValue("iNN", rc, pyswe_dtuple(geopos, 10),
+        pyswe_dtuple(attr, 20)), serr);
 }
 
 /* swisseph3.mooncross */
@@ -3746,16 +3806,13 @@ PyDoc_STRVAR(pyswe_mooncross__doc__,
 
 static PyObject * pyswe_mooncross FUNCARGS_KEYWDS
 {
-    int flags = SEFLG_SWIEPH;
-    double x2, jd, res;
-    char err[256] = {0};
-    static char* kwlist[] = {"x2cross", "tjdet", "flags", NULL};
+    static char *kwlist[] = {"x2cross", "tjdet", "flags", NULL};
+    double x2cross, tjd_et;
+    int iflag = SEFLG_SWIEPH;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "dd|i", kwlist,
-                                     &x2, &jd, &flags))
+            &x2cross, &tjd_et, &iflag))
         return NULL;
-    if ((res = swe_mooncross(x2, jd, flags, err)) < jd)
-        return PyErr_Format(pyswe_Error, "swisseph3.mooncross: %s", err);
-    return pyswe_result(Py_BuildValue("d", res), err);
+    return pyswe_cross(swe_mooncross, "mooncross", x2cross, tjd_et, iflag);
 }
 
 /* swisseph3.mooncross_node */
@@ -3788,15 +3845,14 @@ PyDoc_STRVAR(pyswe_mooncross_node__doc__,
 
 static PyObject * pyswe_mooncross_node FUNCARGS_KEYWDS
 {
-    int flags = SEFLG_SWIEPH;
-    double jd, xlon, xlat, res;
-    char err[256] = {0};
-    static char* kwlist[] = {"tjdet", "flags", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d|i", kwlist, &jd, &flags))
+    static char *kwlist[] = {"tjdet", "flags", NULL};
+    double tjd_et;
+    int iflag = SEFLG_SWIEPH;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d|i", kwlist,
+            &tjd_et, &iflag))
         return NULL;
-    if ((res = swe_mooncross_node(jd, flags, &xlon, &xlat, err)) < jd)
-        return PyErr_Format(pyswe_Error, "swisseph3.mooncross_node: %s", err);
-    return pyswe_result(Py_BuildValue("ddd", res, xlon, xlat), err);
+    return pyswe_node_cross(swe_mooncross_node, "mooncross_node", tjd_et,
+        iflag);
 }
 
 /* swisseph3.mooncross_node_ut */
@@ -3842,15 +3898,14 @@ PyDoc_STRVAR(pyswe_mooncross_node_ut__doc__,
 
 static PyObject * pyswe_mooncross_node_ut FUNCARGS_KEYWDS
 {
-    int flags = SEFLG_SWIEPH;
-    double jd, xlon, xlat, res;
-    char err[256] = {0};
-    static char* kwlist[] = {"tjdut", "flags", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d|i", kwlist, &jd, &flags))
+    static char *kwlist[] = {"tjdut", "flags", NULL};
+    double tjd_ut;
+    int iflag = SEFLG_SWIEPH;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d|i", kwlist,
+            &tjd_ut, &iflag))
         return NULL;
-    if ((res = swe_mooncross_node_ut(jd, flags, &xlon, &xlat, err)) < jd)
-        return PyErr_Format(pyswe_Error, "swisseph3.mooncross_node_ut: %s", err);
-    return pyswe_result(Py_BuildValue("ddd", res, xlon, xlat), err);
+    return pyswe_node_cross(swe_mooncross_node_ut, "mooncross_node_ut",
+        tjd_ut, iflag);
 }
 
 /* swisseph3.mooncross_ut */
@@ -3893,16 +3948,14 @@ PyDoc_STRVAR(pyswe_mooncross_ut__doc__,
 
 static PyObject * pyswe_mooncross_ut FUNCARGS_KEYWDS
 {
-    int flags = SEFLG_SWIEPH;
-    double x2, jd, res;
-    char err[256] = {0};
-    static char* kwlist[] = {"x2cross", "tjdut", "flags", NULL};
+    static char *kwlist[] = {"x2cross", "tjdut", "flags", NULL};
+    double x2cross, tjd_ut;
+    int iflag = SEFLG_SWIEPH;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "dd|i", kwlist,
-                                     &x2, &jd, &flags))
+            &x2cross, &tjd_ut, &iflag))
         return NULL;
-    if ((res = swe_mooncross_ut(x2, jd, flags, err)) < jd)
-        return PyErr_Format(pyswe_Error, "swisseph3.mooncross_ut: %s", err);
-    return pyswe_result(Py_BuildValue("d", res), err);
+    return pyswe_cross(swe_mooncross_ut, "mooncross_ut", x2cross, tjd_ut,
+        iflag);
 }
 
 /* swisseph3.nod_aps */
@@ -3934,20 +3987,14 @@ PyDoc_STRVAR(pyswe_nod_aps__doc__,
 
 static PyObject * pyswe_nod_aps FUNCARGS_KEYWDS
 {
-    char err[256] = {0};
-    double jd, xasc[6] = {0}, xdsc[6] = {0}, xper[6] = {0}, xaph[6] = {0};
-    int ret, planet, method = SE_NODBIT_MEAN, flags = SEFLG_SWIEPH|SEFLG_SPEED;
     static char *kwlist[] = {"tjdet", "planet", "method", "flags", NULL};
+    double tjd_et;
+    int ipl, method = SE_NODBIT_MEAN, iflag = SEFLG_SWIEPH | SEFLG_SPEED;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "di|ii", kwlist,
-                                     &jd, &planet, &method, &flags))
+            &tjd_et, &ipl, &method, &iflag))
         return NULL;
-    ret = swe_nod_aps(jd, planet, flags, method, xasc, xdsc, xper, xaph, err);
-    if (ret < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.nod_aps: %s", err);
-    return pyswe_result(Py_BuildValue("(dddddd)(dddddd)(dddddd)(dddddd)", xasc[0],xasc[1],
-        xasc[2],xasc[3],xasc[4],xasc[5],xdsc[0],xdsc[1],xdsc[2],xdsc[3],xdsc[4],
-        xdsc[5],xper[0],xper[1],xper[2],xper[3],xper[4],xper[5],xaph[0],xaph[1],
-        xaph[2],xaph[3],xaph[4],xaph[5]), err);
+    return pyswe_nodes_apsides(swe_nod_aps, "nod_aps", tjd_et, ipl, iflag,
+        method);
 }
 
 /* swisseph3.nod_aps_ut */
@@ -4018,20 +4065,14 @@ PyDoc_STRVAR(pyswe_nod_aps_ut__doc__,
 
 static PyObject * pyswe_nod_aps_ut FUNCARGS_KEYWDS
 {
-    char err[256] = {0};
-    double jd, xasc[6] = {0}, xdsc[6] = {0}, xper[6] = {0}, xaph[6] = {0};
-    int ret, planet, method = SE_NODBIT_MEAN, flags = SEFLG_SWIEPH|SEFLG_SPEED;
     static char *kwlist[] = {"tjdut", "planet", "method", "flags", NULL};
+    double tjd_ut;
+    int ipl, method = SE_NODBIT_MEAN, iflag = SEFLG_SWIEPH | SEFLG_SPEED;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "di|ii", kwlist,
-                                     &jd, &planet, &method, &flags))
+            &tjd_ut, &ipl, &method, &iflag))
         return NULL;
-    ret = swe_nod_aps_ut(jd, planet, flags, method, xasc, xdsc, xper, xaph, err);
-    if (ret < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.nod_aps_ut: %s", err);
-    return pyswe_result(Py_BuildValue("(dddddd)(dddddd)(dddddd)(dddddd)", xasc[0],xasc[1],
-        xasc[2],xasc[3],xasc[4],xasc[5],xdsc[0],xdsc[1],xdsc[2],xdsc[3],xdsc[4],
-        xdsc[5],xper[0],xper[1],xper[2],xper[3],xper[4],xper[5],xaph[0],xaph[1],
-        xaph[2],xaph[3],xaph[4],xaph[5]), err);
+    return pyswe_nodes_apsides(swe_nod_aps_ut, "nod_aps_ut", tjd_ut, ipl,
+        iflag, method);
 }
 
 /* swisseph3.orbit_max_min_true_distance */
@@ -4079,18 +4120,17 @@ PyDoc_STRVAR(pyswe_orbit_max_min_true_distance__doc__,
 
 static PyObject * pyswe_orbit_max_min_true_distance FUNCARGS_KEYWDS
 {
-    int pl, flg, i;
-    double jd, dmax, dmin, dtrue;
-    char err[256] = {0};
     static char *kwlist[] = {"tjdet", "planet", "flags", NULL};
+    double tjd_et, dmax, dmin, dtrue;
+    int ipl, iflag;
+    char serr[AS_MAXCH] = {0};
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "dii", kwlist,
-                                     &jd, &pl, &flg))
+            &tjd_et, &ipl, &iflag))
         return NULL;
-    i = swe_orbit_max_min_true_distance(jd, pl, flg, &dmax, &dmin, &dtrue, err);
-    if (i == 0)
-        return pyswe_result(Py_BuildValue("ddd", dmax, dmin, dtrue), err);
-    return PyErr_Format(pyswe_Error,
-                        "swisseph3.orbit_max_min_true_distance: %s", err);
+    if (swe_orbit_max_min_true_distance(tjd_et, ipl, iflag, &dmax, &dmin,
+            &dtrue, serr) != OK)
+        return pyswe_error("orbit_max_min_true_distance", serr);
+    return pyswe_result(Py_BuildValue("ddd", dmax, dmin, dtrue), serr);
 }
 
 /* swisseph3.pheno */
@@ -4124,20 +4164,13 @@ PyDoc_STRVAR(pyswe_pheno__doc__,
 
 static PyObject * pyswe_pheno FUNCARGS_KEYWDS
 {
-    double jd, attr[20] = {0};
-    int i, pl, flag = SEFLG_SWIEPH;
-    char err[256] = {0};
     static char *kwlist[] = {"tjdet", "planet", "flags", NULL};
+    double tjd_et;
+    int ipl, iflag = SEFLG_SWIEPH;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "di|i", kwlist,
-                                     &jd, &pl, &flag))
+            &tjd_et, &ipl, &iflag))
         return NULL;
-    i = swe_pheno(jd, pl, flag, attr, err);
-    if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.pheno: %s", err);
-    return pyswe_result(Py_BuildValue("dddddddddddddddddddd", attr[0],attr[1],attr[2],
-        attr[3],attr[4],attr[5],attr[6],attr[7],attr[8],attr[9],attr[10],
-        attr[11],attr[12],attr[13],attr[14],attr[15],attr[16],attr[17],
-        attr[18],attr[19]), err);
+    return pyswe_phenomena(swe_pheno, "pheno", tjd_et, ipl, iflag);
 }
 
 /* swisseph3.pheno_ut */
@@ -4190,20 +4223,13 @@ PyDoc_STRVAR(pyswe_pheno_ut__doc__,
 
 static PyObject * pyswe_pheno_ut FUNCARGS_KEYWDS
 {
-    double jd, attr[20] = {0};
-    int i, pl, flag = SEFLG_SWIEPH;
-    char err[256] = {0};
     static char *kwlist[] = {"tjdut", "planet", "flags", NULL};
+    double tjd_ut;
+    int ipl, iflag = SEFLG_SWIEPH;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "di|i", kwlist,
-                                     &jd, &pl, &flag))
+            &tjd_ut, &ipl, &iflag))
         return NULL;
-    i = swe_pheno_ut(jd, pl, flag, attr, err);
-    if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.pheno_ut: %s", err);
-    return pyswe_result(Py_BuildValue("dddddddddddddddddddd", attr[0],attr[1],attr[2],
-        attr[3],attr[4],attr[5],attr[6],attr[7],attr[8],attr[9],attr[10],
-        attr[11],attr[12],attr[13],attr[14],attr[15],attr[16],attr[17],
-        attr[18],attr[19]), err);
+    return pyswe_phenomena(swe_pheno_ut, "pheno_ut", tjd_ut, ipl, iflag);
 }
 
 /* swisseph3.rad_midp */
@@ -4226,11 +4252,11 @@ PyDoc_STRVAR(pyswe_rad_midp__doc__,
 
 static PyObject * pyswe_rad_midp FUNCARGS_KEYWDS
 {
-    double x, y;
     static char *kwlist[] = {"x", "y", NULL};
+    double x, y;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "dd", kwlist, &x, &y))
         return NULL;
-    return Py_BuildValue("d", swe_rad_midp(x, y));
+    return PyFloat_FromDouble(swe_rad_midp(x, y));
 }
 
 /* swisseph3.radnorm */
@@ -4248,11 +4274,11 @@ PyDoc_STRVAR(pyswe_radnorm__doc__,
 
 static PyObject * pyswe_radnorm FUNCARGS_KEYWDS
 {
-    double x;
     static char *kwlist[] = {"x", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &x))
+    double rad;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &rad))
         return NULL;
-    return Py_BuildValue("d", swe_radnorm(x));
+    return PyFloat_FromDouble(swe_radnorm(rad));
 }
 
 /* swisseph3.refrac */
@@ -4285,13 +4311,14 @@ PyDoc_STRVAR(pyswe_refrac__doc__,
 
 static PyObject * pyswe_refrac FUNCARGS_KEYWDS
 {
-    double alt, press, temp;
-    int flag;
     static char *kwlist[] = {"alt", "atpress", "attemp", "flag", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "dddi", kwlist, &alt,
-                                     &press, &temp, &flag))
+    double inalt, atpress, attemp;
+    int calc_flag;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "dddi", kwlist,
+            &inalt, &atpress, &attemp, &calc_flag))
         return NULL;
-    return Py_BuildValue("d", swe_refrac(alt, press, temp, flag));
+    return PyFloat_FromDouble(swe_refrac(inalt, atpress, attemp,
+        calc_flag));
 }
 
 /* swisseph3.refrac_extended */
@@ -4339,15 +4366,16 @@ PyDoc_STRVAR(pyswe_refrac_extended__doc__,
 
 static PyObject * pyswe_refrac_extended FUNCARGS_KEYWDS
 {
-    double alt, geoalt, lapserate, ret, dret[4] = {0}, press, temp;
-    int flag;
-    static char *kwlist[] = {"alt", "geoalt", "atpress", "attemp", "lapserate",
-                             "flag", NULL};
+    static char *kwlist[] = {"alt", "geoalt", "atpress", "attemp",
+        "lapserate", "flag", NULL};
+    double inalt, geoalt, atpress, attemp, lapse_rate, outalt, dret[4] = {0};
+    int calc_flag;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "dddddi", kwlist,
-                    &alt, &geoalt, &press, &temp, &lapserate, &flag))
+            &inalt, &geoalt, &atpress, &attemp, &lapse_rate, &calc_flag))
         return NULL;
-    ret = swe_refrac_extended(alt, geoalt, press, temp, lapserate, flag, dret);
-    return Py_BuildValue("d(dddd)", ret, dret[0], dret[1], dret[2], dret[3]);
+    outalt = swe_refrac_extended(inalt, geoalt, atpress, attemp, lapse_rate,
+        calc_flag, dret);
+    return Py_BuildValue("dN", outalt, pyswe_dtuple(dret, 4));
 }
 
 /* swisseph3.revjul */
@@ -4384,15 +4412,15 @@ PyDoc_STRVAR(pyswe_revjul__doc__,
 
 static PyObject * pyswe_revjul FUNCARGS_KEYWDS
 {
-    int year, month, day, cal = SE_GREG_CAL;
-    double hour, jd;
     static char *kwlist[] = {"jd", "cal", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d|i", kwlist, &jd, &cal))
+    double tjd, hour;
+    int gregflag = SE_GREG_CAL, year, month, day;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d|i", kwlist,
+            &tjd, &gregflag))
         return NULL;
-    if (cal != SE_GREG_CAL && cal != SE_JUL_CAL)
-        return PyErr_Format(PyExc_ValueError,
-                            "swisseph3.revjul: invalid calendar (%d)", cal);
-    swe_revjul(jd, cal, &year, &month, &day, &hour);
+    if (pyswe_check_cal(gregflag, "revjul") < 0)
+        return NULL;
+    swe_revjul(tjd, gregflag, &year, &month, &day, &hour);
     return Py_BuildValue("iiid", year, month, day, hour);
 }
 
@@ -4480,40 +4508,26 @@ PyDoc_STRVAR(pyswe_rise_trans__doc__,
 
 static PyObject * pyswe_rise_trans FUNCARGS_KEYWDS
 {
-    double jd, press = 0.0, temp = 0.0;
-    double geopos[3], tret[10] = {0,0,0,0,0,0,0,0,0,0};
-    int i, res, pl, rsmi, flag = SEFLG_SWIEPH;
-    char *star, st[(SE_MAX_STNAME*2)+1] = {0}, err[256] = {0};
-    PyObject *body, *gp;
     static char *kwlist[] = {"tjdut", "body", "rsmi", "geopos", "atpress",
-                             "attemp", "flags", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "dOiO|ddi", kwlist, &jd,
-                                     &body, &rsmi, &gp, &press, &temp, &flag))
+        "attemp", "flags", NULL};
+    double tjd_ut, geopos[3], atpress = 0.0, attemp = 0.0, tret[10] = {0};
+    int ipl, rsmi, epheflag = SEFLG_SWIEPH, rc;
+    char starname[PYSWE_STARBUF] = {0}, serr[AS_MAXCH] = {0};
+    PyObject *pybody, *pygeopos;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "dOiO|ddi", kwlist,
+            &tjd_ut, &pybody, &rsmi, &pygeopos, &atpress, &attemp,
+            &epheflag))
         return NULL;
-    /* extract pl/star */
-    i = py_obj2plstar(body, &pl, &star);
-    if (i > 0) {
-        PyErr_SetString(PyExc_TypeError,
-                        "swisseph3.rise_trans: invalid body type");
+    if (pyswe_body(pybody, &ipl, starname, "rise_trans") < 0
+            || pyswe_doubles(pygeopos, 3, geopos, "rise_trans", "geopos") < 0)
         return NULL;
-    }
-    if (star) {
-        memset(st, 0, (SE_MAX_STNAME*2)+1);
-        strncpy(st, star, SE_MAX_STNAME*2);
-    }
-    /* extract geopos */
-    i = py_seq2d(gp, 3, geopos, err);
-    if (i > 0)
-        return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                    "swisseph3.rise_trans: geopos: %s", err);
-    /* set topo params */
-    if (flag & SEFLG_TOPOCTR)
-        swe_set_topo(geopos[0], geopos[1], geopos[2]);
-    res = swe_rise_trans(jd, pl, st, flag, rsmi, geopos, press, temp, tret, err);
-    if (res == -1)
-        return PyErr_Format(pyswe_Error, "swisseph3.rise_trans: %s", err);
-    return pyswe_result(Py_BuildValue("i(dddddddddd)", res,tret[0],tret[1],tret[2],
-        tret[3],tret[4],tret[5],tret[6],tret[7],tret[8],tret[9]), err);
+    pyswe_topo_from(epheflag, geopos);
+    rc = swe_rise_trans(tjd_ut, ipl, starname, epheflag, rsmi, geopos,
+        atpress, attemp, tret, serr);
+    if (rc == ERR)
+        return pyswe_error("rise_trans", serr);
+    return pyswe_result(Py_BuildValue("iN", rc, pyswe_dtuple(tret, 10)),
+        serr);
 }
 
 /* swisseph3.rise_trans_true_hor */
@@ -4569,42 +4583,28 @@ PyDoc_STRVAR(pyswe_rise_trans_true_hor__doc__,
 
 static PyObject * pyswe_rise_trans_true_hor FUNCARGS_KEYWDS
 {
-    double jd, press = 0.0, temp = 0.0, horhgt = 0.0;
-    double geopos[3], tret[10] = {0,0,0,0,0,0,0,0,0,0};
-    int i, pl, rsmi, flag = SEFLG_SWIEPH;
-    char *star, st[(SE_MAX_STNAME*2)+1] = {0}, err[256] = {0};
-    PyObject *body, *gp;
     static char *kwlist[] = {"tjdut", "body", "rsmi", "geopos", "atpress",
-                             "attemp", "horhgt", "flags", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "dOiO|dddi", kwlist, &jd,
-                            &body, &rsmi, &gp, &press, &temp, &horhgt, &flag))
+        "attemp", "horhgt", "flags", NULL};
+    double tjd_ut, geopos[3], atpress = 0.0, attemp = 0.0, horhgt = 0.0;
+    double tret[10] = {0};
+    int ipl, rsmi, epheflag = SEFLG_SWIEPH, rc;
+    char starname[PYSWE_STARBUF] = {0}, serr[AS_MAXCH] = {0};
+    PyObject *pybody, *pygeopos;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "dOiO|dddi", kwlist,
+            &tjd_ut, &pybody, &rsmi, &pygeopos, &atpress, &attemp, &horhgt,
+            &epheflag))
         return NULL;
-    /* extract pl/star */
-    i = py_obj2plstar(body, &pl, &star);
-    if (i > 0) {
-        PyErr_SetString(PyExc_TypeError,
-                        "swisseph3.rise_trans_true_hor: invalid body type");
+    if (pyswe_body(pybody, &ipl, starname, "rise_trans_true_hor") < 0
+            || pyswe_doubles(pygeopos, 3, geopos, "rise_trans_true_hor",
+                "geopos") < 0)
         return NULL;
-    }
-    if (star) {
-        memset(st, 0, (SE_MAX_STNAME*2)+1);
-        strncpy(st, star, SE_MAX_STNAME*2);
-    }
-    /* extract geopos */
-    i = py_seq2d(gp, 3, geopos, err);
-    if (i > 0)
-        return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                    "swisseph3.rise_trans_true_hor: geopos: %s", err);
-    /* set topo params */
-    if (flag & SEFLG_TOPOCTR)
-        swe_set_topo(geopos[0], geopos[1], geopos[2]);
-    i = swe_rise_trans_true_hor(jd, pl, st, flag, rsmi, geopos, press, temp,
-                                horhgt, tret, err);
-    if (i == -1)
-        return PyErr_Format(pyswe_Error,
-                            "swisseph3.rise_trans_true_hor: %s", err);
-    return pyswe_result(Py_BuildValue("i(dddddddddd)", i,tret[0],tret[1],tret[2],tret[3],
-                         tret[4],tret[5],tret[6],tret[7],tret[8],tret[9]), err);
+    pyswe_topo_from(epheflag, geopos);
+    rc = swe_rise_trans_true_hor(tjd_ut, ipl, starname, epheflag, rsmi,
+        geopos, atpress, attemp, horhgt, tret, serr);
+    if (rc == ERR)
+        return pyswe_error("rise_trans_true_hor", serr);
+    return pyswe_result(Py_BuildValue("iN", rc, pyswe_dtuple(tret, 10)),
+        serr);
 }
 
 /* swisseph3.set_delta_t_userdef */
@@ -4633,11 +4633,11 @@ PyDoc_STRVAR(pyswe_set_delta_t_userdef__doc__,
 
 static PyObject * pyswe_set_delta_t_userdef FUNCARGS_KEYWDS
 {
-    double acc;
     static char *kwlist[] = {"acc", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &acc))
+    double delta_t;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &delta_t))
         return NULL;
-    swe_set_delta_t_userdef(acc);
+    swe_set_delta_t_userdef(delta_t);
     Py_RETURN_NONE;
 }
 
@@ -4679,8 +4679,8 @@ PyDoc_STRVAR(pyswe_set_ephe_path__doc__,
 
 static PyObject * pyswe_set_ephe_path FUNCARGS_KEYWDS
 {
-    char *path = NULL; /* None: the path built into the library */
     static char *kwlist[] = {"path", NULL};
+    const char *path = NULL; /* None: the path built into the library */
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "|z", kwlist, &path))
         return NULL;
     swe_set_ephe_path(path);
@@ -4713,11 +4713,11 @@ PyDoc_STRVAR(pyswe_set_jpl_file__doc__,
 
 static PyObject * pyswe_set_jpl_file FUNCARGS_KEYWDS
 {
-    char *name;
     static char *kwlist[] = {"name", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "s", kwlist, &name))
+    const char *fname;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "s", kwlist, &fname))
         return NULL;
-    swe_set_jpl_file(name);
+    swe_set_jpl_file(fname);
     Py_RETURN_NONE;
 }
 
@@ -4746,11 +4746,11 @@ PyDoc_STRVAR(pyswe_set_lapse_rate__doc__,
 
 static PyObject * pyswe_set_lapse_rate FUNCARGS_KEYWDS
 {
-    double lapserate;
     static char *kwlist[] = {"lrate", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &lapserate))
+    double lapse_rate;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &lapse_rate))
         return NULL;
-    swe_set_lapse_rate(lapserate);
+    swe_set_lapse_rate(lapse_rate);
     Py_RETURN_NONE;
 }
 
@@ -4812,13 +4812,13 @@ PyDoc_STRVAR(pyswe_set_sid_mode__doc__,
 
 static PyObject * pyswe_set_sid_mode FUNCARGS_KEYWDS
 {
-    int mode;
-    double t0 = 0.0, ayan_t0 = 0.0;
     static char *kwlist[] = {"mode", "t0", "ayan_t0", NULL};
+    int sid_mode;
+    double t0 = 0.0, ayan_t0 = 0.0;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "i|dd", kwlist,
-                                     &mode, &t0, &ayan_t0))
+            &sid_mode, &t0, &ayan_t0))
         return NULL;
-    swe_set_sid_mode(mode, t0, ayan_t0);
+    swe_set_sid_mode(sid_mode, t0, ayan_t0);
     Py_RETURN_NONE;
 }
 
@@ -4858,11 +4858,11 @@ PyDoc_STRVAR(pyswe_set_tid_acc__doc__,
 
 static PyObject * pyswe_set_tid_acc FUNCARGS_KEYWDS
 {
-    double acc;
     static char *kwlist[] = {"acc", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &acc))
+    double t_acc;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &t_acc))
         return NULL;
-    swe_set_tid_acc(acc);
+    swe_set_tid_acc(t_acc);
     Py_RETURN_NONE;
 }
 
@@ -4906,12 +4906,12 @@ PyDoc_STRVAR(pyswe_set_topo__doc__,
 
 static PyObject * pyswe_set_topo FUNCARGS_KEYWDS
 {
-    double lon, lat, alt = 0.0;
     static char *kwlist[] = {"lon", "lat", "alt", NULL};
+    double geolon, geolat, geoalt = 0.0;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "dd|d", kwlist,
-                                     &lon, &lat, &alt))
+            &geolon, &geolat, &geoalt))
         return NULL;
-    swe_set_topo(lon, lat, alt);
+    swe_set_topo(geolon, geolat, geoalt);
     Py_RETURN_NONE;
 }
 
@@ -4943,11 +4943,11 @@ PyDoc_STRVAR(pyswe_sidtime__doc__,
 
 static PyObject * pyswe_sidtime FUNCARGS_KEYWDS
 {
-    double jd;
     static char *kwlist[] = {"tjdut", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &jd))
+    double tjd_ut;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &tjd_ut))
         return NULL;
-    return Py_BuildValue("d", swe_sidtime(jd));
+    return PyFloat_FromDouble(swe_sidtime(tjd_ut));
 }
 
 /* swisseph3.sidtime0 */
@@ -4979,12 +4979,12 @@ PyDoc_STRVAR(pyswe_sidtime0__doc__,
 
 static PyObject * pyswe_sidtime0 FUNCARGS_KEYWDS
 {
-    double jd, obliquity, nutation;
     static char *kwlist[] = {"tjdut", "eps", "nutation", NULL};
+    double tjd_ut, eps, nut;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "ddd", kwlist,
-                                     &jd, &obliquity, &nutation))
+            &tjd_ut, &eps, &nut))
         return NULL;
-    return Py_BuildValue("d", swe_sidtime0(jd, obliquity, nutation));
+    return PyFloat_FromDouble(swe_sidtime0(tjd_ut, eps, nut));
 }
 
 /* swisseph3.sol_eclipse_how */
@@ -5055,30 +5055,15 @@ PyDoc_STRVAR(pyswe_sol_eclipse_how__doc__,
 
 static PyObject * pyswe_sol_eclipse_how FUNCARGS_KEYWDS
 {
-    double jd, geopos[3];
-    double attr[20] = {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
-    int i, flag = SEFLG_SWIEPH;
-    char err[256] = {0};
-    PyObject *gp;
     static char *kwlist[] = {"tjdut", "geopos", "flags", NULL};
+    double tjd_ut;
+    int ifl = SEFLG_SWIEPH;
+    PyObject *pygeopos;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "dO|i", kwlist,
-                                     &jd, &gp, &flag))
+            &tjd_ut, &pygeopos, &ifl))
         return NULL;
-    /* extract geopos */
-    i = py_seq2d(gp, 3, geopos, err);
-    if (i > 0)
-        return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                "swisseph3.sol_eclipse_how: geopos: %s", err);
-    /* set topo params */
-    if (flag & SEFLG_TOPOCTR)
-        swe_set_topo(geopos[0], geopos[1], geopos[2]);
-    i = swe_sol_eclipse_how(jd, flag, geopos, attr, err);
-    if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.sol_eclipse_how: %s", err);
-    return pyswe_result(Py_BuildValue("i(dddddddddddddddddddd)", i,attr[0],attr[1],attr[2],
-        attr[3],attr[4],attr[5],attr[6],attr[7],attr[8],attr[9],attr[10],
-        attr[11],attr[12],attr[13],attr[14],attr[15],attr[16],attr[17],attr[18],
-        attr[19]), err);
+    return pyswe_eclipse_how(swe_sol_eclipse_how, "sol_eclipse_how", tjd_ut,
+        ifl, pygeopos);
 }
 
 /* swisseph3.sol_eclipse_when_glob */
@@ -5142,19 +5127,14 @@ PyDoc_STRVAR(pyswe_sol_eclipse_when_glob__doc__,
 
 static PyObject * pyswe_sol_eclipse_when_glob FUNCARGS_KEYWDS
 {
-    double jd, tret[10] = {0,0,0,0,0,0,0,0,0,0};
-    int res, ecltype = 0, backw = 0, flag = SEFLG_SWIEPH;
-    char err[256] = {0};
     static char *kwlist[] = {"tjdut", "flags", "ecltype", "backwards", NULL};
+    double tjd_start;
+    int ifl = SEFLG_SWIEPH, ifltype = 0, backward = 0;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "d|iii", kwlist,
-            &jd, &flag, &ecltype, &backw))
+            &tjd_start, &ifl, &ifltype, &backward))
         return NULL;
-    res = swe_sol_eclipse_when_glob(jd, flag, ecltype, tret, backw, err);
-    if (res < 0)
-        return PyErr_Format(pyswe_Error,
-                            "swisseph3.sol_eclipse_when_glob: %s", err);
-    return pyswe_result(Py_BuildValue("i(dddddddddd)", res,tret[0],tret[1],tret[2],tret[3],
-        tret[4],tret[5],tret[6],tret[7],tret[8],tret[9]), err);
+    return pyswe_eclipse_glob(swe_sol_eclipse_when_glob,
+        "sol_eclipse_when_glob", tjd_start, ifl, ifltype, backward);
 }
 
 /* swisseph3.sol_eclipse_when_loc */
@@ -5217,32 +5197,15 @@ PyDoc_STRVAR(pyswe_sol_eclipse_when_loc__doc__,
 
 static PyObject * pyswe_sol_eclipse_when_loc FUNCARGS_KEYWDS
 {
-    double jd, geopos[3], tret[10] = {0,0,0,0,0,0,0,0,0,0};
-    double attr[20] = {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
-    int i, backw = 0, flag = SEFLG_SWIEPH;
-    char err[256] = {0};
-    PyObject *gp;
     static char *kwlist[] = {"tjdut", "geopos", "flags", "backwards", NULL};
+    double tjd_start;
+    int ifl = SEFLG_SWIEPH, backward = 0;
+    PyObject *pygeopos;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "dO|ii", kwlist,
-                                     &jd, &gp, &flag, &backw))
+            &tjd_start, &pygeopos, &ifl, &backward))
         return NULL;
-    /* extract geopos */
-    i = py_seq2d(gp, 3, geopos, err);
-    if (i > 0)
-        return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                            "swisseph3.sol_eclipse_when_loc: geopos: %s", err);
-    /* set topo params */
-    if (flag & SEFLG_TOPOCTR)
-        swe_set_topo(geopos[0], geopos[1], geopos[2]);
-    i = swe_sol_eclipse_when_loc(jd, flag, geopos, tret, attr, backw, err);
-    if (i < 0)
-        return PyErr_Format(pyswe_Error,
-                            "swisseph3.sol_eclipse_when_loc: %s", err);
-    return pyswe_result(Py_BuildValue("i(dddddddddd)(dddddddddddddddddddd)", i,
-        tret[0],tret[1],tret[2],tret[3],tret[4],tret[5],tret[6],tret[7],
-        tret[8],tret[9],attr[0],attr[1],attr[2],attr[3],attr[4],attr[5],
-        attr[6],attr[7],attr[8],attr[9],attr[10],attr[11],attr[12],attr[13],
-        attr[14],attr[15],attr[16],attr[17],attr[18],attr[19]), err);
+    return pyswe_eclipse_loc(swe_sol_eclipse_when_loc,
+        "sol_eclipse_when_loc", tjd_start, ifl, pygeopos, backward);
 }
 
 /* swisseph3.sol_eclipse_where */
@@ -5291,21 +5254,18 @@ PyDoc_STRVAR(pyswe_sol_eclipse_where__doc__,
 
 static PyObject * pyswe_sol_eclipse_where FUNCARGS_KEYWDS
 {
-    double jd, geopos[10] = {0,0,0,0,0,0,0,0,0,0};
-    double attr[20] = {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
-    int i, flag = SEFLG_SWIEPH;
-    char err[256] = {0};
     static char *kwlist[] = {"tjdut", "flags", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d|i", kwlist, &jd, &flag))
+    double tjd_ut, geopos[10] = {0}, attr[20] = {0};
+    int ifl = SEFLG_SWIEPH, rc;
+    char serr[AS_MAXCH] = {0};
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d|i", kwlist,
+            &tjd_ut, &ifl))
         return NULL;
-    i = swe_sol_eclipse_where(jd, flag, geopos, attr, err);
-    if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.sol_eclipse_where: %s", err);
-    return pyswe_result(Py_BuildValue("i(dddddddddd)(dddddddddddddddddddd)",i,geopos[0],
-        geopos[1],geopos[2],geopos[3],geopos[4],geopos[5],geopos[6],geopos[7],
-        geopos[8],geopos[9],attr[0],attr[1],attr[2],attr[3],attr[4],attr[5],
-        attr[6],attr[7],attr[8],attr[9],attr[10],attr[11],attr[12],attr[13],
-        attr[14],attr[15],attr[16],attr[17],attr[18],attr[19]), err);
+    rc = swe_sol_eclipse_where(tjd_ut, ifl, geopos, attr, serr);
+    if (rc < 0)
+        return pyswe_error("sol_eclipse_where", serr);
+    return pyswe_result(Py_BuildValue("iNN", rc, pyswe_dtuple(geopos, 10),
+        pyswe_dtuple(attr, 20)), serr);
 }
 
 /* swisseph3.solcross */
@@ -5337,16 +5297,13 @@ PyDoc_STRVAR(pyswe_solcross__doc__,
 
 static PyObject * pyswe_solcross FUNCARGS_KEYWDS
 {
-    int flags = SEFLG_SWIEPH;
-    double x2, jd, res;
-    char err[256] = {0};
-    static char* kwlist[] = {"x2cross", "tjdet", "flags", NULL};
+    static char *kwlist[] = {"x2cross", "tjdet", "flags", NULL};
+    double x2cross, tjd_et;
+    int iflag = SEFLG_SWIEPH;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "dd|i", kwlist,
-                                     &x2, &jd, &flags))
+            &x2cross, &tjd_et, &iflag))
         return NULL;
-    if ((res = swe_solcross(x2, jd, flags, err)) < jd)
-        return PyErr_Format(pyswe_Error, "swisseph3.solcross: %s", err);
-    return pyswe_result(Py_BuildValue("d", res), err);
+    return pyswe_cross(swe_solcross, "solcross", x2cross, tjd_et, iflag);
 }
 
 /* swisseph3.solcross_ut */
@@ -5391,16 +5348,14 @@ PyDoc_STRVAR(pyswe_solcross_ut__doc__,
 
 static PyObject * pyswe_solcross_ut FUNCARGS_KEYWDS
 {
-    int flags = SEFLG_SWIEPH;
-    double x2, jd, res;
-    char err[256] = {0};
-    static char* kwlist[] = {"x2cross", "tjdut", "flags", NULL};
+    static char *kwlist[] = {"x2cross", "tjdut", "flags", NULL};
+    double x2cross, tjd_ut;
+    int iflag = SEFLG_SWIEPH;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "dd|i", kwlist,
-                                     &x2, &jd, &flags))
+            &x2cross, &tjd_ut, &iflag))
         return NULL;
-    if ((res = swe_solcross_ut(x2, jd, flags, err)) < jd)
-        return PyErr_Format(pyswe_Error, "swisseph3.solcross_ut: %s", err);
-    return pyswe_result(Py_BuildValue("d", res), err);
+    return pyswe_cross(swe_solcross_ut, "solcross_ut", x2cross, tjd_ut,
+        iflag);
 }
 
 /* swisseph3.split_deg */
@@ -5459,13 +5414,14 @@ PyDoc_STRVAR(pyswe_split_deg__doc__,
 
 static PyObject * pyswe_split_deg FUNCARGS_KEYWDS
 {
-    double ddeg, secfr;
-    int deg, min, sec, sign, flag;
     static char *kwlist[] = {"degree", "roundflag", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "di", kwlist, &ddeg, &flag))
+    double ddeg, dsecfr;
+    int roundflag, ideg, imin, isec, isgn;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "di", kwlist,
+            &ddeg, &roundflag))
         return NULL;
-    swe_split_deg(ddeg, flag, &deg, &min, &sec, &secfr, &sign);
-    return Py_BuildValue("iiidi", deg, min, sec, secfr, sign);
+    swe_split_deg(ddeg, roundflag, &ideg, &imin, &isec, &dsecfr, &isgn);
+    return Py_BuildValue("iiidi", ideg, imin, isec, dsecfr, isgn);
 }
 
 /* swisseph3.time_equ */
@@ -5502,16 +5458,14 @@ PyDoc_STRVAR(pyswe_time_equ__doc__,
 
 static PyObject * pyswe_time_equ FUNCARGS_KEYWDS
 {
-    int i;
-    double jd, ret;
-    char err[256] = {0};
     static char *kwlist[] = {"tjdut", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &jd))
+    double tjd_ut, te;
+    char serr[AS_MAXCH] = {0};
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "d", kwlist, &tjd_ut))
         return NULL;
-    i = swe_time_equ(jd, &ret, err);
-    if (i < 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.time_equ: %s", err);
-    return pyswe_result(Py_BuildValue("d", ret), err);
+    if (swe_time_equ(tjd_ut, &te, serr) < 0)
+        return pyswe_error("time_equ", serr);
+    return pyswe_result(PyFloat_FromDouble(te), serr);
 }
 
 /* swisseph3.utc_time_zone */
@@ -5553,15 +5507,18 @@ PyDoc_STRVAR(pyswe_utc_time_zone__doc__,
 
 static PyObject * pyswe_utc_time_zone FUNCARGS_KEYWDS
 {
-    int y, m, d, h, mi, y2, m2, d2, h2, mi2;
-    double s, tz, s2;
     static char *kwlist[] = {"year", "month", "day", "hour", "minutes",
-                             "seconds", "offset", NULL};
+        "seconds", "offset", NULL};
+    int year, month, day, hour, minute;
+    int year_out, month_out, day_out, hour_out, minute_out;
+    double sec, timezone, sec_out;
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "iiiiidd", kwlist,
-                                     &y, &m, &d, &h, &mi, &s, &tz))
+            &year, &month, &day, &hour, &minute, &sec, &timezone))
         return NULL;
-    swe_utc_time_zone(y, m, d, h, mi, s, tz, &y2, &m2, &d2, &h2, &mi2, &s2);
-    return Py_BuildValue("iiiiid", y2, m2, d2, h2, mi2, s2);
+    swe_utc_time_zone(year, month, day, hour, minute, sec, timezone,
+        &year_out, &month_out, &day_out, &hour_out, &minute_out, &sec_out);
+    return Py_BuildValue("iiiiid", year_out, month_out, day_out, hour_out,
+        minute_out, sec_out);
 }
 
 /* swisseph3.utc_to_jd */
@@ -5624,21 +5581,20 @@ PyDoc_STRVAR(pyswe_utc_to_jd__doc__,
 
 static PyObject * pyswe_utc_to_jd FUNCARGS_KEYWDS
 {
-    int i, y, m, d, h, mi, flg = SE_GREG_CAL;
-    double s, dret[2] = {0};
-    char err[256] = {0};
     static char *kwlist[] = {"year", "month", "day", "hour", "minutes",
-                             "seconds", "cal", NULL};
+        "seconds", "cal", NULL};
+    int year, month, day, hour, minute, gregflag = SE_GREG_CAL;
+    double sec, dret[2] = {0};
+    char serr[AS_MAXCH] = {0};
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "iiiiid|i", kwlist,
-                                     &y, &m, &d, &h, &mi, &s, &flg))
+            &year, &month, &day, &hour, &minute, &sec, &gregflag))
         return NULL;
-    if (flg != SE_GREG_CAL && flg != SE_JUL_CAL)
-        return PyErr_Format(PyExc_ValueError,
-                            "swisseph3.utc_to_jd: invalid calendar (%d)", flg);
-    i = swe_utc_to_jd(y, m, d, h, mi, s, flg, dret, err);
-    if (i != 0)
-        return PyErr_Format(pyswe_Error, "swisseph3.utc_to_jd: %s", err);
-    return pyswe_result(Py_BuildValue("dd", dret[0], dret[1]), err);
+    if (pyswe_check_cal(gregflag, "utc_to_jd") < 0)
+        return NULL;
+    if (swe_utc_to_jd(year, month, day, hour, minute, sec, gregflag, dret,
+            serr) != OK)
+        return pyswe_error("utc_to_jd", serr);
+    return pyswe_result(pyswe_dtuple(dret, 2), serr);
 }
 
 /* swisseph3.vis_limit_mag */
@@ -5703,254 +5659,144 @@ PyDoc_STRVAR(pyswe_vis_limit_mag__doc__,
 
 static PyObject * pyswe_vis_limit_mag FUNCARGS_KEYWDS
 {
-    double jd, geopos[3], atmo[4], observ[6], dres;
-    double dret[10] = {0,0,0,0,0,0,0,0,0,0};
-    char err[256] = {0}, *obj;
-    char objname[256] = {0}; /* private copy of obj, see below */
-    int i, flg;
-    PyObject *o1, *o2, *o3;
     static char *kwlist[] = {"tjdut", "geopos", "atmo", "observer", "objname",
-                             "flags", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "dOOOsi", kwlist, &jd, &o1,
-                                     &o2, &o3, &obj, &flg))
+        "flags", NULL};
+    double tjd_ut, geopos[3], datm[4], dobs[6], dret[10] = {0};
+    int helflag, rc;
+    const char *objname;
+    char object[AS_MAXCH] = {0}, serr[AS_MAXCH] = {0};
+    PyObject *pygeopos, *pyatmo, *pyobserver;
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "dOOOsi", kwlist,
+            &tjd_ut, &pygeopos, &pyatmo, &pyobserver, &objname, &helflag))
         return NULL;
-    /* extract geopos */
-    i = py_seq2d(o1, 3, geopos, err);
-    if (i > 0)
-        return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                    "swisseph3.vis_limit_mag: geopos: %s", err);
-    /* extract atmo */
-    i = py_seq2d(o2, 4, atmo, err);
-    if (i > 0)
-        return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                    "swisseph3.vis_limit_mag: atmo: %s", err);
-    /* extract observer */
-    i = py_seq2d(o3, 6, observ, err);
-    if (i > 0)
-        return i > 3 ? NULL : PyErr_Format(PyExc_TypeError,
-                                "swisseph3.vis_limit_mag: observer: %s", err);
-    /* the C function may change the object name (swe_vis_limit_mag()
-     * lowercases it); never let it write into the Python string */
-    strncpy(objname, obj, sizeof(objname) - 1);
-    /* set topo params */
-    if (flg & SEFLG_TOPOCTR)
-        swe_set_topo(geopos[0], geopos[1], geopos[2]);
-    dres = swe_vis_limit_mag(jd, geopos, atmo, observ, objname, flg, dret, err);
-    if (dres != -1)
-        return pyswe_result(Py_BuildValue("i(dddddddddd)", (int) dres,dret[0],dret[1],dret[2],
-                             dret[3],dret[4],dret[5],dret[6],
-                             dret[7],dret[8],dret[9]), err);
-    return PyErr_Format(pyswe_Error, "swisseph3.vis_limit_mag: %s", err);
+    if (pyswe_heliacal_args(pygeopos, pyatmo, pyobserver, geopos, datm, dobs,
+            "vis_limit_mag") < 0)
+        return NULL;
+    /* a copy: the library lowercases the name */
+    snprintf(object, sizeof object, "%s", objname);
+    pyswe_topo_from(helflag, geopos);
+    /* the C function returns ERR or a code -2, 0, 1, 2 */
+    rc = swe_vis_limit_mag(tjd_ut, geopos, datm, dobs, object, helflag, dret,
+        serr);
+    if (rc == ERR)
+        return pyswe_error("vis_limit_mag", serr);
+    return pyswe_result(Py_BuildValue("iN", rc, pyswe_dtuple(dret, 10)),
+        serr);
 }
 
 
 /* Methods */
-static struct PyMethodDef pyswe_methods[] = {
-    {"azalt", (PyCFunction) pyswe_azalt,
-        METH_VARARGS|METH_KEYWORDS, pyswe_azalt__doc__},
-    {"azalt_rev", (PyCFunction) pyswe_azalt_rev,
-        METH_VARARGS|METH_KEYWORDS, pyswe_azalt_rev__doc__},
-    {"calc", (PyCFunction) pyswe_calc,
-        METH_VARARGS|METH_KEYWORDS, pyswe_calc__doc__},
-    {"calc_pctr", (PyCFunction) pyswe_calc_pctr,
-        METH_VARARGS|METH_KEYWORDS, pyswe_calc_pctr__doc__},
-    {"calc_ut", (PyCFunction) pyswe_calc_ut,
-        METH_VARARGS|METH_KEYWORDS, pyswe_calc_ut__doc__},
-    {"close", (PyCFunction) pyswe_close,
-        METH_NOARGS, pyswe_close__doc__},
-    {"cotrans", (PyCFunction) pyswe_cotrans,
-        METH_VARARGS|METH_KEYWORDS, pyswe_cotrans__doc__},
-    {"cotrans_sp", (PyCFunction) pyswe_cotrans_sp,
-        METH_VARARGS|METH_KEYWORDS, pyswe_cotrans_sp__doc__},
-    {"cs2degstr", (PyCFunction) pyswe_cs2degstr,
-        METH_VARARGS|METH_KEYWORDS, pyswe_cs2degstr__doc__},
-    {"cs2lonlatstr", (PyCFunction) pyswe_cs2lonlatstr,
-        METH_VARARGS|METH_KEYWORDS, pyswe_cs2lonlatstr__doc__},
-    {"cs2timestr", (PyCFunction) pyswe_cs2timestr,
-        METH_VARARGS|METH_KEYWORDS, pyswe_cs2timestr__doc__},
-    {"csnorm", (PyCFunction) pyswe_csnorm,
-        METH_VARARGS|METH_KEYWORDS, pyswe_csnorm__doc__},
-    {"csroundsec", (PyCFunction) pyswe_csroundsec,
-        METH_VARARGS|METH_KEYWORDS, pyswe_csroundsec__doc__},
-    {"d2l", (PyCFunction) pyswe_d2l,
-        METH_VARARGS|METH_KEYWORDS, pyswe_d2l__doc__},
-    {"date_conversion", (PyCFunction) pyswe_date_conversion,
-        METH_VARARGS|METH_KEYWORDS, pyswe_date_conversion__doc__},
-    {"day_of_week", (PyCFunction) pyswe_day_of_week,
-        METH_VARARGS|METH_KEYWORDS, pyswe_day_of_week__doc__},
-    {"deg_midp", (PyCFunction) pyswe_deg_midp,
-        METH_VARARGS|METH_KEYWORDS, pyswe_deg_midp__doc__},
-    {"degnorm", (PyCFunction) pyswe_degnorm,
-        METH_VARARGS|METH_KEYWORDS, pyswe_degnorm__doc__},
-    {"deltat", (PyCFunction) pyswe_deltat,
-        METH_VARARGS|METH_KEYWORDS, pyswe_deltat__doc__},
-    {"deltat_ex", (PyCFunction) pyswe_deltat_ex,
-        METH_VARARGS|METH_KEYWORDS, pyswe_deltat_ex__doc__},
-    {"difcs2n", (PyCFunction) pyswe_difcs2n,
-        METH_VARARGS|METH_KEYWORDS, pyswe_difcs2n__doc__},
-    {"difcsn", (PyCFunction) pyswe_difcsn,
-        METH_VARARGS|METH_KEYWORDS, pyswe_difcsn__doc__},
-    {"difdeg2n", (PyCFunction) pyswe_difdeg2n,
-        METH_VARARGS|METH_KEYWORDS, pyswe_difdeg2n__doc__},
-    {"difdegn", (PyCFunction) pyswe_difdegn,
-        METH_VARARGS|METH_KEYWORDS, pyswe_difdegn__doc__},
-    {"difrad2n", (PyCFunction) pyswe_difrad2n,
-        METH_VARARGS|METH_KEYWORDS, pyswe_difrad2n__doc__},
-    {"fixstar", (PyCFunction) pyswe_fixstar,
-        METH_VARARGS|METH_KEYWORDS, pyswe_fixstar__doc__},
-    {"fixstar2", (PyCFunction) pyswe_fixstar2,
-        METH_VARARGS|METH_KEYWORDS, pyswe_fixstar2__doc__},
-    {"fixstar2_mag", (PyCFunction) pyswe_fixstar2_mag,
-        METH_VARARGS|METH_KEYWORDS, pyswe_fixstar2_mag__doc__},
-    {"fixstar2_ut", (PyCFunction) pyswe_fixstar2_ut,
-        METH_VARARGS|METH_KEYWORDS, pyswe_fixstar2_ut__doc__},
-    {"fixstar_mag", (PyCFunction) pyswe_fixstar_mag,
-        METH_VARARGS|METH_KEYWORDS, pyswe_fixstar_mag__doc__},
-    {"fixstar_ut", (PyCFunction) pyswe_fixstar_ut,
-        METH_VARARGS|METH_KEYWORDS, pyswe_fixstar_ut__doc__},
-    {"gauquelin_sector", (PyCFunction) pyswe_gauquelin_sector,
-        METH_VARARGS|METH_KEYWORDS, pyswe_gauquelin_sector__doc__},
-    {"get_ayanamsa", (PyCFunction) pyswe_get_ayanamsa,
-        METH_VARARGS|METH_KEYWORDS, pyswe_get_ayanamsa__doc__},
-    {"get_ayanamsa_ex", (PyCFunction) pyswe_get_ayanamsa_ex,
-        METH_VARARGS|METH_KEYWORDS, pyswe_get_ayanamsa_ex__doc__},
-    {"get_ayanamsa_ex_ut", (PyCFunction) pyswe_get_ayanamsa_ex_ut,
-        METH_VARARGS|METH_KEYWORDS, pyswe_get_ayanamsa_ex_ut__doc__},
-    {"get_ayanamsa_name", (PyCFunction) pyswe_get_ayanamsa_name,
-        METH_VARARGS|METH_KEYWORDS, pyswe_get_ayanamsa_name__doc__},
-    {"get_ayanamsa_ut", (PyCFunction) pyswe_get_ayanamsa_ut,
-        METH_VARARGS|METH_KEYWORDS, pyswe_get_ayanamsa_ut__doc__},
-    {"get_current_file_data", (PyCFunction) pyswe_get_current_file_data,
-        METH_VARARGS|METH_KEYWORDS, pyswe_get_current_file_data__doc__},
-    {"get_library_path", (PyCFunction) pyswe_get_library_path,
-        METH_NOARGS, pyswe_get_library_path__doc__},
-    {"get_orbital_elements", (PyCFunction) pyswe_get_orbital_elements,
-        METH_VARARGS|METH_KEYWORDS, pyswe_get_orbital_elements__doc__},
-    {"get_planet_name", (PyCFunction) pyswe_get_planet_name,
-        METH_VARARGS|METH_KEYWORDS, pyswe_get_planet_name__doc__},
-    {"get_tid_acc", (PyCFunction) pyswe_get_tid_acc,
-        METH_NOARGS, pyswe_get_tid_acc__doc__},
-    {"heliacal_pheno_ut", (PyCFunction) pyswe_heliacal_pheno_ut,
-        METH_VARARGS|METH_KEYWORDS, pyswe_heliacal_pheno_ut__doc__},
-    {"heliacal_ut", (PyCFunction) pyswe_heliacal_ut,
-        METH_VARARGS|METH_KEYWORDS, pyswe_heliacal_ut__doc__},
-    {"helio_cross", (PyCFunction) pyswe_helio_cross,
-        METH_VARARGS|METH_KEYWORDS, pyswe_helio_cross__doc__},
-    {"helio_cross_ut", (PyCFunction) pyswe_helio_cross_ut,
-        METH_VARARGS|METH_KEYWORDS, pyswe_helio_cross_ut__doc__},
-    {"house_name", (PyCFunction) pyswe_house_name,
-        METH_VARARGS|METH_KEYWORDS, pyswe_house_name__doc__},
-    {"house_pos", (PyCFunction) pyswe_house_pos,
-        METH_VARARGS|METH_KEYWORDS, pyswe_house_pos__doc__},
-    {"houses", (PyCFunction) pyswe_houses,
-        METH_VARARGS|METH_KEYWORDS, pyswe_houses__doc__},
-    {"houses_armc", (PyCFunction) pyswe_houses_armc,
-        METH_VARARGS|METH_KEYWORDS, pyswe_houses_armc__doc__},
-    {"houses_armc_ex2", (PyCFunction) pyswe_houses_armc_ex2,
-        METH_VARARGS|METH_KEYWORDS, pyswe_houses_armc_ex2__doc__},
-    {"houses_ex", (PyCFunction) pyswe_houses_ex,
-        METH_VARARGS|METH_KEYWORDS, pyswe_houses_ex__doc__},
-    {"houses_ex2", (PyCFunction) pyswe_houses_ex2,
-        METH_VARARGS|METH_KEYWORDS, pyswe_houses_ex2__doc__},
-    {"jdet_to_utc", (PyCFunction) pyswe_jdet_to_utc,
-        METH_VARARGS|METH_KEYWORDS, pyswe_jdet_to_utc__doc__},
-    {"jdut1_to_utc", (PyCFunction) pyswe_jdut1_to_utc,
-        METH_VARARGS|METH_KEYWORDS, pyswe_jdut1_to_utc__doc__},
-    {"julday", (PyCFunction) pyswe_julday,
-        METH_VARARGS|METH_KEYWORDS, pyswe_julday__doc__},
-    {"lat_to_lmt", (PyCFunction) pyswe_lat_to_lmt,
-        METH_VARARGS|METH_KEYWORDS, pyswe_lat_to_lmt__doc__},
-    {"lmt_to_lat", (PyCFunction) pyswe_lmt_to_lat,
-        METH_VARARGS|METH_KEYWORDS, pyswe_lmt_to_lat__doc__},
-    {"lun_eclipse_how", (PyCFunction) pyswe_lun_eclipse_how,
-        METH_VARARGS|METH_KEYWORDS, pyswe_lun_eclipse_how__doc__},
-    {"lun_eclipse_when", (PyCFunction) pyswe_lun_eclipse_when,
-        METH_VARARGS|METH_KEYWORDS, pyswe_lun_eclipse_when__doc__},
-    {"lun_eclipse_when_loc", (PyCFunction) pyswe_lun_eclipse_when_loc,
-        METH_VARARGS|METH_KEYWORDS, pyswe_lun_eclipse_when_loc__doc__},
-    {"lun_occult_when_glob", (PyCFunction) pyswe_lun_occult_when_glob,
-        METH_VARARGS|METH_KEYWORDS, pyswe_lun_occult_when_glob__doc__},
-    {"lun_occult_when_loc", (PyCFunction) pyswe_lun_occult_when_loc,
-        METH_VARARGS|METH_KEYWORDS, pyswe_lun_occult_when_loc__doc__},
-    {"lun_occult_where", (PyCFunction) pyswe_lun_occult_where,
-        METH_VARARGS|METH_KEYWORDS, pyswe_lun_occult_where__doc__},
-    {"mooncross", (PyCFunction) pyswe_mooncross,
-        METH_VARARGS|METH_KEYWORDS, pyswe_mooncross__doc__},
-    {"mooncross_node", (PyCFunction) pyswe_mooncross_node,
-        METH_VARARGS|METH_KEYWORDS, pyswe_mooncross_node__doc__},
-    {"mooncross_node_ut", (PyCFunction) pyswe_mooncross_node_ut,
-        METH_VARARGS|METH_KEYWORDS, pyswe_mooncross_node_ut__doc__},
-    {"mooncross_ut", (PyCFunction) pyswe_mooncross_ut,
-        METH_VARARGS|METH_KEYWORDS, pyswe_mooncross_ut__doc__},
-    {"nod_aps", (PyCFunction) pyswe_nod_aps,
-        METH_VARARGS|METH_KEYWORDS, pyswe_nod_aps__doc__},
-    {"nod_aps_ut", (PyCFunction) pyswe_nod_aps_ut,
-        METH_VARARGS|METH_KEYWORDS, pyswe_nod_aps_ut__doc__},
-    {"orbit_max_min_true_distance", (PyCFunction) pyswe_orbit_max_min_true_distance,
-        METH_VARARGS|METH_KEYWORDS, pyswe_orbit_max_min_true_distance__doc__},
-    {"pheno", (PyCFunction) pyswe_pheno,
-        METH_VARARGS|METH_KEYWORDS, pyswe_pheno__doc__},
-    {"pheno_ut", (PyCFunction) pyswe_pheno_ut,
-        METH_VARARGS|METH_KEYWORDS, pyswe_pheno_ut__doc__},
-    {"rad_midp", (PyCFunction) pyswe_rad_midp,
-        METH_VARARGS|METH_KEYWORDS, pyswe_rad_midp__doc__},
-    {"radnorm", (PyCFunction) pyswe_radnorm,
-        METH_VARARGS|METH_KEYWORDS, pyswe_radnorm__doc__},
-    {"refrac", (PyCFunction) pyswe_refrac,
-        METH_VARARGS|METH_KEYWORDS, pyswe_refrac__doc__},
-    {"refrac_extended", (PyCFunction) pyswe_refrac_extended,
-        METH_VARARGS|METH_KEYWORDS, pyswe_refrac_extended__doc__},
-    {"revjul", (PyCFunction) pyswe_revjul,
-        METH_VARARGS|METH_KEYWORDS, pyswe_revjul__doc__},
-    {"rise_trans", (PyCFunction) pyswe_rise_trans,
-        METH_VARARGS|METH_KEYWORDS, pyswe_rise_trans__doc__},
-    {"rise_trans_true_hor", (PyCFunction) pyswe_rise_trans_true_hor,
-        METH_VARARGS|METH_KEYWORDS, pyswe_rise_trans_true_hor__doc__},
-    {"set_delta_t_userdef", (PyCFunction) pyswe_set_delta_t_userdef,
-        METH_VARARGS|METH_KEYWORDS, pyswe_set_delta_t_userdef__doc__},
-    {"set_ephe_path", (PyCFunction) pyswe_set_ephe_path,
-        METH_VARARGS|METH_KEYWORDS, pyswe_set_ephe_path__doc__},
-    {"set_jpl_file", (PyCFunction) pyswe_set_jpl_file,
-        METH_VARARGS|METH_KEYWORDS, pyswe_set_jpl_file__doc__},
-    {"set_lapse_rate", (PyCFunction) pyswe_set_lapse_rate,
-        METH_VARARGS|METH_KEYWORDS, pyswe_set_lapse_rate__doc__},
-    {"set_sid_mode", (PyCFunction) pyswe_set_sid_mode,
-        METH_VARARGS|METH_KEYWORDS, pyswe_set_sid_mode__doc__},
-    {"set_tid_acc", (PyCFunction) pyswe_set_tid_acc,
-        METH_VARARGS|METH_KEYWORDS, pyswe_set_tid_acc__doc__},
-    {"set_topo", (PyCFunction) pyswe_set_topo,
-        METH_VARARGS|METH_KEYWORDS, pyswe_set_topo__doc__},
-    {"sidtime", (PyCFunction) pyswe_sidtime,
-        METH_VARARGS|METH_KEYWORDS, pyswe_sidtime__doc__},
-    {"sidtime0", (PyCFunction) pyswe_sidtime0,
-        METH_VARARGS|METH_KEYWORDS, pyswe_sidtime0__doc__},
-    {"sol_eclipse_how", (PyCFunction) pyswe_sol_eclipse_how,
-        METH_VARARGS|METH_KEYWORDS, pyswe_sol_eclipse_how__doc__},
-    {"sol_eclipse_when_glob", (PyCFunction) pyswe_sol_eclipse_when_glob,
-        METH_VARARGS|METH_KEYWORDS, pyswe_sol_eclipse_when_glob__doc__},
-    {"sol_eclipse_when_loc", (PyCFunction) pyswe_sol_eclipse_when_loc,
-        METH_VARARGS|METH_KEYWORDS, pyswe_sol_eclipse_when_loc__doc__},
-    {"sol_eclipse_where", (PyCFunction) pyswe_sol_eclipse_where,
-        METH_VARARGS|METH_KEYWORDS, pyswe_sol_eclipse_where__doc__},
-    {"solcross", (PyCFunction) pyswe_solcross,
-        METH_VARARGS|METH_KEYWORDS, pyswe_solcross__doc__},
-    {"solcross_ut", (PyCFunction) pyswe_solcross_ut,
-        METH_VARARGS|METH_KEYWORDS, pyswe_solcross_ut__doc__},
-    {"split_deg", (PyCFunction) pyswe_split_deg,
-        METH_VARARGS|METH_KEYWORDS, pyswe_split_deg__doc__},
-    {"time_equ", (PyCFunction) pyswe_time_equ,
-        METH_VARARGS|METH_KEYWORDS, pyswe_time_equ__doc__},
-    {"utc_time_zone", (PyCFunction) pyswe_utc_time_zone,
-        METH_VARARGS|METH_KEYWORDS, pyswe_utc_time_zone__doc__},
-    {"utc_to_jd", (PyCFunction) pyswe_utc_to_jd,
-        METH_VARARGS|METH_KEYWORDS, pyswe_utc_to_jd__doc__},
-    {"vis_limit_mag", (PyCFunction) pyswe_vis_limit_mag,
-        METH_VARARGS|METH_KEYWORDS, pyswe_vis_limit_mag__doc__},
-    {NULL, (PyCFunction) NULL, 0, NULL}
+/* Method table: each entry names the Python function, its wrapper
+ * pyswe_<name> and its docstring pyswe_<name>__doc__. */
+#define PYSWE_KEYWDS(name) {#name, (PyCFunction) (void (*)(void)) \
+    pyswe_##name, METH_VARARGS | METH_KEYWORDS, pyswe_##name##__doc__}
+#define PYSWE_NOARGS(name) {#name, (PyCFunction) pyswe_##name, \
+    METH_NOARGS, pyswe_##name##__doc__}
+static PyMethodDef pyswe_methods[] = {
+    PYSWE_KEYWDS(azalt),
+    PYSWE_KEYWDS(azalt_rev),
+    PYSWE_KEYWDS(calc),
+    PYSWE_KEYWDS(calc_pctr),
+    PYSWE_KEYWDS(calc_ut),
+    PYSWE_NOARGS(close),
+    PYSWE_KEYWDS(cotrans),
+    PYSWE_KEYWDS(cotrans_sp),
+    PYSWE_KEYWDS(cs2degstr),
+    PYSWE_KEYWDS(cs2lonlatstr),
+    PYSWE_KEYWDS(cs2timestr),
+    PYSWE_KEYWDS(csnorm),
+    PYSWE_KEYWDS(csroundsec),
+    PYSWE_KEYWDS(d2l),
+    PYSWE_KEYWDS(date_conversion),
+    PYSWE_KEYWDS(day_of_week),
+    PYSWE_KEYWDS(deg_midp),
+    PYSWE_KEYWDS(degnorm),
+    PYSWE_KEYWDS(deltat),
+    PYSWE_KEYWDS(deltat_ex),
+    PYSWE_KEYWDS(difcs2n),
+    PYSWE_KEYWDS(difcsn),
+    PYSWE_KEYWDS(difdeg2n),
+    PYSWE_KEYWDS(difdegn),
+    PYSWE_KEYWDS(difrad2n),
+    PYSWE_KEYWDS(fixstar),
+    PYSWE_KEYWDS(fixstar2),
+    PYSWE_KEYWDS(fixstar2_mag),
+    PYSWE_KEYWDS(fixstar2_ut),
+    PYSWE_KEYWDS(fixstar_mag),
+    PYSWE_KEYWDS(fixstar_ut),
+    PYSWE_KEYWDS(gauquelin_sector),
+    PYSWE_KEYWDS(get_ayanamsa),
+    PYSWE_KEYWDS(get_ayanamsa_ex),
+    PYSWE_KEYWDS(get_ayanamsa_ex_ut),
+    PYSWE_KEYWDS(get_ayanamsa_name),
+    PYSWE_KEYWDS(get_ayanamsa_ut),
+    PYSWE_KEYWDS(get_current_file_data),
+    PYSWE_NOARGS(get_library_path),
+    PYSWE_KEYWDS(get_orbital_elements),
+    PYSWE_KEYWDS(get_planet_name),
+    PYSWE_NOARGS(get_tid_acc),
+    PYSWE_KEYWDS(heliacal_pheno_ut),
+    PYSWE_KEYWDS(heliacal_ut),
+    PYSWE_KEYWDS(helio_cross),
+    PYSWE_KEYWDS(helio_cross_ut),
+    PYSWE_KEYWDS(house_name),
+    PYSWE_KEYWDS(house_pos),
+    PYSWE_KEYWDS(houses),
+    PYSWE_KEYWDS(houses_armc),
+    PYSWE_KEYWDS(houses_armc_ex2),
+    PYSWE_KEYWDS(houses_ex),
+    PYSWE_KEYWDS(houses_ex2),
+    PYSWE_KEYWDS(jdet_to_utc),
+    PYSWE_KEYWDS(jdut1_to_utc),
+    PYSWE_KEYWDS(julday),
+    PYSWE_KEYWDS(lat_to_lmt),
+    PYSWE_KEYWDS(lmt_to_lat),
+    PYSWE_KEYWDS(lun_eclipse_how),
+    PYSWE_KEYWDS(lun_eclipse_when),
+    PYSWE_KEYWDS(lun_eclipse_when_loc),
+    PYSWE_KEYWDS(lun_occult_when_glob),
+    PYSWE_KEYWDS(lun_occult_when_loc),
+    PYSWE_KEYWDS(lun_occult_where),
+    PYSWE_KEYWDS(mooncross),
+    PYSWE_KEYWDS(mooncross_node),
+    PYSWE_KEYWDS(mooncross_node_ut),
+    PYSWE_KEYWDS(mooncross_ut),
+    PYSWE_KEYWDS(nod_aps),
+    PYSWE_KEYWDS(nod_aps_ut),
+    PYSWE_KEYWDS(orbit_max_min_true_distance),
+    PYSWE_KEYWDS(pheno),
+    PYSWE_KEYWDS(pheno_ut),
+    PYSWE_KEYWDS(rad_midp),
+    PYSWE_KEYWDS(radnorm),
+    PYSWE_KEYWDS(refrac),
+    PYSWE_KEYWDS(refrac_extended),
+    PYSWE_KEYWDS(revjul),
+    PYSWE_KEYWDS(rise_trans),
+    PYSWE_KEYWDS(rise_trans_true_hor),
+    PYSWE_KEYWDS(set_delta_t_userdef),
+    PYSWE_KEYWDS(set_ephe_path),
+    PYSWE_KEYWDS(set_jpl_file),
+    PYSWE_KEYWDS(set_lapse_rate),
+    PYSWE_KEYWDS(set_sid_mode),
+    PYSWE_KEYWDS(set_tid_acc),
+    PYSWE_KEYWDS(set_topo),
+    PYSWE_KEYWDS(sidtime),
+    PYSWE_KEYWDS(sidtime0),
+    PYSWE_KEYWDS(sol_eclipse_how),
+    PYSWE_KEYWDS(sol_eclipse_when_glob),
+    PYSWE_KEYWDS(sol_eclipse_when_loc),
+    PYSWE_KEYWDS(sol_eclipse_where),
+    PYSWE_KEYWDS(solcross),
+    PYSWE_KEYWDS(solcross_ut),
+    PYSWE_KEYWDS(split_deg),
+    PYSWE_KEYWDS(time_equ),
+    PYSWE_KEYWDS(utc_time_zone),
+    PYSWE_KEYWDS(utc_to_jd),
+    PYSWE_KEYWDS(vis_limit_mag),
+    {NULL, NULL, 0, NULL}
 };
 
 
-#if PYSWE_AUTO_SET_EPHE_PATH
 PyDoc_STRVAR(pyswe_module_documentation,
 "pyswisseph3: Python extension to Swiss Ephemeris 3 by Astrodienst.\n\n"
 "Constants have the names of the Swiss Ephemeris C library, e.g. SE_SUN,\n"
@@ -5963,42 +5809,39 @@ PyDoc_STRVAR(pyswe_module_documentation,
 "    Repository: https://github.com/aloistr/pyswisseph3\n"
 "    Swiss Ephemeris: https://www.astro.com/swisseph/\n"
 "    PyPI: https://pypi.org/project/pyswisseph3/");
-#else /* no auto set ephe path */
-PyDoc_STRVAR(pyswe_module_documentation,
-"pyswisseph3: Python extension to Swiss Ephemeris 3 by Astrodienst.\n\n"
-"Constants have the names of the Swiss Ephemeris C library, e.g. SE_SUN,\n"
-"SEFLG_SPEED, SE_GREG_CAL. The shorter names of pyswisseph (SUN, FLG_SPEED,\n"
-"GREG_CAL) remain available for compatibility.\n\n"
-"    Repository: https://github.com/aloistr/pyswisseph3\n"
-"    Swiss Ephemeris: https://www.astro.com/swisseph/\n"
-"    PyPI: https://pypi.org/project/pyswisseph3/");
-#endif
 
-struct PyModuleDef pyswe_module =
-{
+/* Module definition. m_size -1: the module keeps its state in global
+ * variables, as the Swiss Ephemeris library does. */
+static struct PyModuleDef pyswe_module = {
     PyModuleDef_HEAD_INIT,
-    "swisseph3", /* module name */
-    pyswe_module_documentation, /* module docstring */
-    -1, /* size of per-interpreter state of the module,
-        or -1 if the module keeps state in global variables. */
-    pyswe_methods
+    .m_name = "swisseph3",
+    .m_doc = pyswe_module_documentation,
+    .m_size = -1,
+    .m_methods = pyswe_methods,
 };
+
+/* Add obj to the module as name; the module gets its own reference, the
+ * C code keeps one in its global variable. An error is caught by the test
+ * of PyErr_Occurred() at the end of PyInit_swisseph3(). */
+static void pyswe_add_object(PyObject *m, const char *name, PyObject *obj)
+{
+    Py_INCREF(obj);
+    if (PyModule_AddObject(m, name, obj) < 0)
+        Py_DECREF(obj);
+}
 
 PyMODINIT_FUNC PyInit_swisseph3(void)
 {
     PyObject *m;
-    char buf[256]; /* for swe_version */
-
-    memset(buf, 0, sizeof(char) * 256);
-
+    char libversion[AS_MAXCH] = {0}; /* filled by swe_version() */
     m = PyModule_Create(&pyswe_module);
     if (m == NULL)
         Py_FatalError("Can't create module swisseph3!");
-
-    /* Initialize exception */
+    /* swisseph3.Error, raised when a C function returns ERR */
     pyswe_Error = PyErr_NewException("swisseph3.Error", NULL, NULL);
-    Py_INCREF(pyswe_Error);
-    PyModule_AddObject(m, "Error", pyswe_Error);
+    if (pyswe_Error == NULL)
+        Py_FatalError("Can't initialize module swisseph3!");
+    pyswe_add_object(m, "Error", pyswe_Error);
 
     /* Result types with the attribute serr */
     pyswe_Result = pyswe_make_result_type("Result",
@@ -6011,12 +5854,10 @@ PyMODINIT_FUNC PyInit_swisseph3(void)
         " text of the C function, or an empty string.");
     if (pyswe_Result == NULL || pyswe_FloatResult == NULL)
         Py_FatalError("Can't create result types of module swisseph3!");
-    Py_INCREF(pyswe_Result);
-    PyModule_AddObject(m, "Result", pyswe_Result);
-    Py_INCREF(pyswe_FloatResult);
-    PyModule_AddObject(m, "FloatResult", pyswe_FloatResult);
+    pyswe_add_object(m, "Result", pyswe_Result);
+    pyswe_add_object(m, "FloatResult", pyswe_FloatResult);
 
-    /* Constants */
+    /* Constants, under their C names and their pyswisseph names */
 
     PYSWE_FLOAT(m, "AUNIT_TO_KM", SE_AUNIT_TO_KM);
     PYSWE_FLOAT(m, "AUNIT_TO_LIGHTYEAR", SE_AUNIT_TO_LIGHTYEAR);
@@ -6290,7 +6131,7 @@ PyMODINIT_FUNC PyInit_swisseph3(void)
     PYSWE_INT(m, "HELFLAG_AVKIND_MIN7", SE_HELFLAG_AVKIND_MIN7);
     PYSWE_INT(m, "HELFLAG_AVKIND_MIN9", SE_HELFLAG_AVKIND_MIN9);
     PYSWE_INT(m, "HELFLAG_AVKIND", SE_HELFLAG_AVKIND);
-    PyModule_AddFloatConstant(m, "TJD_INVALID", TJD_INVALID);
+    pyswe_add_float(m, "TJD_INVALID", TJD_INVALID);
     PYSWE_INT(m, "PHOTOPIC_FLAG", SE_PHOTOPIC_FLAG);
     PYSWE_INT(m, "SCOTOPIC_FLAG", SE_SCOTOPIC_FLAG);
     PYSWE_INT(m, "MIXEDOPIC_FLAG", SE_MIXEDOPIC_FLAG);
@@ -6382,16 +6223,14 @@ PyMODINIT_FUNC PyInit_swisseph3(void)
 
     PyModule_AddIntConstant(m, "__version__", PYSWE3_DATE);
     PyModule_AddStringConstant(m, "__release__", PYSWE3_RELEASE);
-    PyModule_AddStringConstant(m, "version", swe_version(buf));
+    PyModule_AddStringConstant(m, "version", swe_version(libversion));
 
     if (PyErr_Occurred())
         Py_FatalError("Can't initialize module swisseph3!");
 
-#if PYSWE_AUTO_SET_EPHE_PATH
     /* initialization without a path (SE3 manual 2.2): the environment
      * variable SE_EPHE_PATH, else the path built into the library */
     swe_set_ephe_path(NULL);
-#endif /* PYSWE_AUTO_SET_EPHE_PATH */
 
     return m;
 }

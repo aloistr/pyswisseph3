@@ -35,10 +35,16 @@ Constants have the names of the Swiss Ephemeris C library, as in the Swiss Ephem
 
 The quickstart in the documentation lists the differences from pyswisseph and pysweph, among them the indexing of house cusps.
 
+## Questions and bug reports
+
+On the Swiss Ephemeris mailing list: https://groups.io/g/swisseph
+
 ## License
 
 pyswisseph3 is released under the same dual license as Swiss Ephemeris: the GNU Affero General Public License (AGPL), or the Swiss Ephemeris Professional License of Astrodienst. See the file LICENSE.
 
 ## Credits
+
+Author: Alois Treindl, Astrodienst AG.
 
 Based on pyswisseph version 2.10.03.2 by Stanislas Marquis, https://github.com/astrorigin/pyswisseph

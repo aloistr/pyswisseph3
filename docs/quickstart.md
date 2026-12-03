@@ -208,7 +208,13 @@ The programmer's manual describes every function of the C library, which
 pyswisseph3 makes available in Python; the chapters of the API reference
 follow it: <https://www.astro.com/swisseph/doc/swephprg3.htm>
 
+## Questions and bug reports
+
+On the Swiss Ephemeris mailing list: <https://groups.io/g/swisseph>
+
 ## Credits
+
+Author: Alois Treindl, Astrodienst AG.
 
 Based on pyswisseph version 2.10.03.2 by Stanislas Marquis,
 <https://github.com/astrorigin/pyswisseph>

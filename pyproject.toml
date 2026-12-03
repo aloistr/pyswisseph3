@@ -14,7 +14,7 @@ readme = "README.md"
 # (license-files needs setuptools >= 77, which needs Python >= 3.9)
 license-files = ["LICENSE"]
 requires-python = ">=3.9"
-authors = [{ name = "Astrodienst AG" }]
+authors = [{ name = "Alois Treindl" }]
 maintainers = [{ name = "Astrodienst AG" }]
 keywords = ["Swiss Ephemeris", "swisseph3", "ephemeris", "astronomy", "astrology"]
 # the classifiers of pyswisseph (Stanislas Marquis), with the Python versions
@@ -39,9 +39,9 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://github.com/aloistr/pyswisseph3"
-Documentation = "https://www.astro.com/swisseph/doc/swephprg3.htm"
+Documentation = "https://www.astro.com/swisseph/doc/pyswisseph3.htm"
 Repository = "https://github.com/aloistr/pyswisseph3"
-Issues = "https://github.com/aloistr/pyswisseph3/issues"
+"Mailing list" = "https://groups.io/g/swisseph"
 "Swiss Ephemeris" = "https://www.astro.com/swisseph/"
 
 [tool.setuptools]

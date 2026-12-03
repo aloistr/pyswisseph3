@@ -1,4 +1,4 @@
-# Sphinx configuration of the pyswisseph3 documentation (draft).
+# Sphinx configuration of the pyswisseph3 documentation.
 # Build from the repository root, with the module built in place for the
 # Python that runs Sphinx (needs sphinx and myst-parser):
 #   python -m sphinx -b html docs build/docs
@@ -29,7 +29,8 @@ extensions = ['myst_parser', 'sphinx.ext.autodoc']
 if not plain_docstrings:
     extensions.append('sphinx.ext.napoleon')
 source_suffix = {'.md': 'markdown'}
-exclude_patterns = ['_build']
+# pyswisseph3.md: the whole documentation in one file, for reading on GitHub
+exclude_patterns = ['_build', 'pyswisseph3.md']
 
 # the docstrings use the Google style (Args, Returns, Raises, Example)
 napoleon_google_docstring = True

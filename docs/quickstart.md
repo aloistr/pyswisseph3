@@ -1,13 +1,8 @@
 # Quickstart
 
-```{note}
-Draft, 1 December 2026.
-```
-
 ## Installation
 
-pyswisseph3 is not released yet; PyPI has only a placeholder (0.0.1).
-After the release it is installed with:
+pyswisseph3 is installed from PyPI with:
 
 ```
 pip install pyswisseph3

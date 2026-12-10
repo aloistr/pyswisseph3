@@ -47,6 +47,17 @@ class TestLibraryErrors(SweTestCase):
         valid, jd, dt = swe.date_conversion(2023, 2, 29)
         self.assertFalse(valid)
 
+    def test_heliacal_beyond_latitude_limit(self):
+        # since Swiss Ephemeris 3.00.01: no heliacal events beyond about 66 deg
+        # latitude (90 - obliquity - 0.6), where the Sun does not always rise
+        jd = swe.julday(2026, 12, 10)
+        args = ((1013.25, 15, 40, 0), (25, 1, 0, 0, 0, 0), 'Venus',
+                swe.SE_HELIACAL_RISING, swe.SE_HELFLAG_HIGH_PRECISION)
+        swe.heliacal_ut(jd, (8.55, 65.0, 400), *args)
+        with self.assertRaises(swe.Error) as cm:
+            swe.heliacal_ut(jd, (8.55, 70.0, 400), *args)
+        self.assertIn('latitude', str(cm.exception))
+
 
 class TestArgumentErrors(SweTestCase):
     """Wrong argument types raise TypeError, invalid values ValueError."""

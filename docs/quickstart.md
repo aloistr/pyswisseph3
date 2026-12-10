@@ -196,7 +196,8 @@ print(res.serr)                          # within polar circle, switched to Porp
   twilight bit (e.g. `SE_BIT_CIVIL_TWILIGHT`) gave the time for the Sun's
   twilight horizon instead of the star's rising or setting.
 - Versions: `swe.__release__` is the version of pyswisseph3,
-  `swe.version` the version of the Swiss Ephemeris library (3.00.00).
+  `swe.version` the version of the Swiss Ephemeris library (3.00.01 in
+  pyswisseph3 0.1.1).
 
 ## Further reading
 

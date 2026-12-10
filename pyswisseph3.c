@@ -24,8 +24,8 @@
  * swisseph3.__version__ = PYSWE3_DATE (yyyymmdd, as in pyswisseph). The
  * version of the Swiss Ephemeris library is swisseph3.version.
  * Numbering 0.x until the first release (Alois, 2026-11-29). */
-#define PYSWE3_RELEASE          "0.1.0"
-#define PYSWE3_DATE             20261129
+#define PYSWE3_RELEASE          "0.1.1"
+#define PYSWE3_DATE             20261210
 
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
@@ -2070,7 +2070,8 @@ PyDoc_STRVAR(pyswe_get_current_file_data__doc__,
 "fixstar functions. They are only useful for planets or asteroids that are\n"
 "computed from ephemeris files (with the extension .se3 or .se1). For data\n"
 "compiled into the library, path is the file name without a directory, e.g.\n"
-"\"sepl_18.se3\".\n"
+"\"sepl_18.se3\"; a file read from the current directory is returned as\n"
+"\"./sepl_18.se3\" (since Swiss Ephemeris 3.00.01).\n"
 "\n"
 "Args:\n"
 "    fno (int): the kind of file:\n"
@@ -2466,7 +2467,10 @@ PyDoc_STRVAR(pyswe_heliacal_ut__doc__,
 "Raises:\n"
 "    swisseph3.Error: on an error, e.g. objname \"sun\", an event type that\n"
 "        does not exist for the object, an unknown star, a height outside\n"
-"        -500 to 25000 m, or if no event is found within 5 synodic periods.\n"
+"        -500 to 25000 m, if no event is found within 5 synodic periods, or\n"
+"        beyond the latitude 90 - obliquity - 0.6 degrees (about 66 degrees\n"
+"        north or south), where the Sun does not rise or set on some days\n"
+"        (since Swiss Ephemeris 3.00.01).\n"
 "    TypeError: if geopos, atmo or observer is not a sequence of at least 3,\n"
 "        4 or 6 numbers.\n"
 "\n"

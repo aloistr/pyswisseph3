@@ -3,7 +3,7 @@
 # tests/reference/make_setest_values.py from t.exp of setest, the test
 # program of Swiss Ephemeris 3 (developed in cooperation with Rüdiger
 # Plantiko, by Dieter Koch; maintained by Alois Treindl since July 2021).
-# t.exp: Swiss Ephemeris 3.00.00, made 01.12.2026 13:15:54.
+# t.exp: Swiss Ephemeris 3.00.01, made 09.12.2026 16:57:58.
 # Do not edit; run the script again after a new t.exp.
 
 # setest 1.1: swe_calc( ) - Julian Date with Ephemeris Time

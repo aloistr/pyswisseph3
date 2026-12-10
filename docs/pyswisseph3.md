@@ -2,7 +2,7 @@
 
 Python extension to Swiss Ephemeris 3, maintained by Astrodienst AG.
 
-Version 0.1.0, 4 December 2026.
+Version 0.1.1, 10 December 2026 (Swiss Ephemeris 3.00.01).
 
 # Quickstart
 
@@ -408,7 +408,8 @@ print(res.serr)                          # within polar circle, switched to Porp
   twilight bit (e.g. `SE_BIT_CIVIL_TWILIGHT`) gave the time for the Sun's
   twilight horizon instead of the star's rising or setting.
 - Versions: `swe.__release__` is the version of pyswisseph3,
-  `swe.version` the version of the Swiss Ephemeris library (3.00.00).
+  `swe.version` the version of the Swiss Ephemeris library (3.00.01 in
+  pyswisseph3 0.1.1).
 
 ## Further reading
 
@@ -590,7 +591,8 @@ The data come from the last call of calc(), calc\_ut() or one of the
 fixstar functions. They are only useful for planets or asteroids that are
 computed from ephemeris files (with the extension .se3 or .se1). For data
 compiled into the library, path is the file name without a directory, e.g.
-\"sepl\_18.se3\".
+\"sepl\_18.se3\"; a file read from the current directory is returned as
+\"./sepl\_18.se3\" (since Swiss Ephemeris 3.00.01).
 
 **Args:**
 
@@ -2833,7 +2835,10 @@ none.
 
 - **swisseph3.Error**: on an error, e.g. objname \"sun\", an event type that
   does not exist for the object, an unknown star, a height outside
-  -500 to 25000 m, or if no event is found within 5 synodic periods.
+  -500 to 25000 m, if no event is found within 5 synodic periods, or
+  beyond the latitude 90 - obliquity - 0.6 degrees (about 66 degrees
+  north or south), where the Sun does not rise or set on some days
+  (since Swiss Ephemeris 3.00.01).
 - **TypeError**: if geopos, atmo or observer is not a sequence of at least 3,
   4 or 6 numbers.
 

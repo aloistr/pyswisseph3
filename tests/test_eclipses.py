@@ -114,6 +114,34 @@ class TestEclipses(SweTestCase):
         self.assertAlmostEqual(attr2[0], attr[0], delta=1e-4)
 
 
+
+class TestTopoKept(SweTestCase):
+    """Since Swiss Ephemeris 3.01.00 the eclipse, occultation, rise and set
+    and heliacal functions keep the position set with set_topo() (until
+    3.00.01 they set their own geopos as the observer position)."""
+
+    def test_topo_kept(self):
+        t = 2460676.5
+        geo = (-46.6, -23.5, 760)
+        datm = (1013.25, 15, 40, 0)
+        dobs = (36, 1, 0, 1, 0, 0)
+        fl = swe.FLG_SWIEPH | swe.FLG_TOPOCTR
+        calls = (
+            ('sol_eclipse_when_glob', lambda: swe.sol_eclipse_when_glob(t)),
+            ('sol_eclipse_how', lambda: swe.sol_eclipse_how(t, geo)),
+            ('lun_occult_where', lambda: swe.lun_occult_where(t, swe.VENUS)),
+            ('lun_eclipse_how', lambda: swe.lun_eclipse_how(t, geo)),
+            ('rise_trans', lambda: swe.rise_trans(t, swe.SUN, swe.CALC_RISE, geo)),
+            ('heliacal_ut', lambda: swe.heliacal_ut(t, geo, datm, dobs, 'Venus', 1, swe.FLG_SWIEPH)),
+        )
+        for name, call in calls:
+            with self.subTest(func=name):
+                swe.set_topo(8.55, 47.38, 400)
+                before = swe.calc_ut(t, swe.MOON, fl)[0]
+                call()
+                self.assertEqual(swe.calc_ut(t, swe.MOON, fl)[0], before)
+
+
 if __name__ == '__main__':
     unittest.main()
 

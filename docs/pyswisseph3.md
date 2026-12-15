@@ -2,7 +2,7 @@
 
 Python extension to Swiss Ephemeris 3, maintained by Astrodienst AG.
 
-Version 0.1.1, 10 December 2026 (Swiss Ephemeris 3.00.01).
+Version 0.1.2, 15 December 2026 (Swiss Ephemeris 3.01.01).
 
 # Quickstart
 
@@ -408,8 +408,8 @@ print(res.serr)                          # within polar circle, switched to Porp
   twilight bit (e.g. `SE_BIT_CIVIL_TWILIGHT`) gave the time for the Sun's
   twilight horizon instead of the star's rising or setting.
 - Versions: `swe.__release__` is the version of pyswisseph3,
-  `swe.version` the version of the Swiss Ephemeris library (3.00.01 in
-  pyswisseph3 0.1.1).
+  `swe.version` the version of the Swiss Ephemeris library (3.01.01 in
+  pyswisseph3 0.1.2).
 
 ## Further reading
 
@@ -1649,8 +1649,7 @@ swisseph3.sol_eclipse_when_loc(tjdut, geopos, flags=SEFLG_SWIEPH, backwards=0)
 Find the next solar eclipse visible from a given place.
 
 Eclipses during which the Sun stays below the horizon at geopos are
-skipped. All times are Universal Time (UT). Side effect: geopos becomes
-the observer position for topocentric calculations, as with set\_topo().
+skipped. All times are Universal Time (UT).
 
 **Args:**
 
@@ -1716,8 +1715,7 @@ Find the next solar eclipse anywhere on Earth.
 
 All times are Universal Time (UT). Call sol\_eclipse\_where() with tret\[0\]
 to find the place where the eclipse is maximal, and sol\_eclipse\_when\_loc()
-for the circumstances at a given place. Side effect: the observer position
-for topocentric calculations (see set\_topo()) is changed.
+for the circumstances at a given place.
 
 **Args:**
 
@@ -1784,9 +1782,7 @@ Calculate the attributes of a solar eclipse for a given place and time.
 As in NASA\'s eclipse catalogs, the umbral quantities (the type of the
 eclipse, attr\[1\], attr\[3\], the times of totality, the 2nd and 3rd
 contacts) use 0.99916 times the lunar radius; the penumbral ones (attr\[0\],
-attr\[2\], the 1st and 4th contacts) use the full radius. Side effect:
-geopos becomes the observer position for topocentric calculations, as with
-set\_topo().
+attr\[2\], the 1st and 4th contacts) use the full radius.
 
 **Args:**
 
@@ -1859,9 +1855,7 @@ central, at a given time.
 To draw the central path of a total or annular eclipse on a map, find the
 begin and end of the central phase with sol\_eclipse\_when\_glob(), then call
 this function for several times in between. The northern and southern
-limits of umbra and penumbra are not implemented yet. Side effect: the
-observer position for topocentric calculations (see set\_topo()) is
-changed.
+limits of umbra and penumbra are not implemented yet.
 
 **Args:**
 
@@ -1913,9 +1907,7 @@ a part of it, by day or by night; SE\_ECL\_OCC\_BEG\_DAYLIGHT and
 SE\_ECL\_OCC\_END\_DAYLIGHT tell whether it begins or ends while the Sun is
 above the horizon. With body SE\_SUN the function finds solar eclipses,
 like sol\_eclipse\_when\_loc(), but less efficiently. For SE\_ECL\_ONE\_TRY, see
-lun\_occult\_when\_glob(). All times are Universal Time (UT). Side effect:
-geopos becomes the observer position for topocentric calculations, as with
-set\_topo().
+lun\_occult\_when\_glob(). All times are Universal Time (UT).
 
 **Args:**
 
@@ -2084,8 +2076,7 @@ it is not central, at a given time.
 This is the place where the occulted body is in the middle of the lunar
 disc or closest to it. Because occultations are visible from a very large
 area, this is not very interesting information. With body SE\_SUN the
-function works like sol\_eclipse\_where(). Side effect: the observer
-position for topocentric calculations (see set\_topo()) is changed.
+function works like sol\_eclipse\_where().
 
 **Args:**
 
@@ -2135,8 +2126,7 @@ swisseph3.lun_eclipse_when_loc(tjdut, geopos, flags=SEFLG_SWIEPH, backwards=0)
 Find the next lunar eclipse visible from a given place.
 
 Eclipses during which the Moon stays below the horizon at geopos are
-skipped. All times are Universal Time (UT). Side effect: geopos becomes
-the observer position for topocentric calculations, as with set\_topo().
+skipped. All times are Universal Time (UT).
 
 **Args:**
 
@@ -2260,9 +2250,7 @@ swisseph3.lun_eclipse_how(tjdut, geopos, flags=SEFLG_SWIEPH)
 Calculate the attributes of a lunar eclipse at a given time.
 
 The magnitudes do not depend on the place; geopos is used for the
-position of the Moon in the sky and for the visibility. Side effect:
-geopos becomes the observer position for topocentric calculations, as with
-set\_topo().
+position of the Moon in the sky and for the visibility.
 
 **Args:**
 
@@ -2332,9 +2320,6 @@ By default, the rising or setting of the upper limb of the disc is
 computed, with refraction, as in astronomical almanacs. Hindu astrology
 uses the center of the disc, without refraction, and the geocentric
 position without ecliptic latitude: add SE\_BIT\_HINDU\_RISING to rsmi.
-Side effect: unless SE\_BIT\_GEOCTR\_NO\_ECL\_LAT is set in rsmi, geopos
-becomes the observer position for topocentric calculations, as with
-set\_topo().
 
 **Args:**
 
@@ -2772,8 +2757,7 @@ of a planet or a fixed star.
 The search starts at tjdut. The function works between the geographic
 latitudes 60 south and 60 north. Strange phenomena occur especially at high
 latitudes and with circumpolar objects; such cases can best be studied
-with vis\_limit\_mag(). Side effect: geopos becomes the observer position
-for topocentric calculations, as with set\_topo().
+with vis\_limit\_mag().
 
 **Args:**
 
@@ -2862,9 +2846,7 @@ Calculate the limiting visual magnitude in dark skies, to find out whether
 an object is visible.
 
 If the magnitude of the object (e.g. from pheno\_ut()) is smaller than the
-limiting magnitude dret\[0\], the object is visible. Side effect: geopos
-becomes the observer position for topocentric calculations, as with
-set\_topo().
+limiting magnitude dret\[0\], the object is visible.
 
 **Args:**
 
@@ -2931,8 +2913,7 @@ fixed star at a given time.
 
 This function does not find heliacal events; it provides additional data,
 mostly used for tests. To find heliacal risings and settings, use
-heliacal\_ut(). Side effect: geopos becomes the observer position for
-topocentric calculations, as with set\_topo().
+heliacal\_ut().
 
 **Args:**
 

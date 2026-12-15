@@ -19,6 +19,13 @@ names of pyswisseph (`SUN`, `FLG_SPEED`) remain available.
    :no-members:
 ```
 
+## Contexts
+
+```{eval-rst}
+.. autoclass:: swisseph3.Context
+   :no-members:
+```
+
 ## 2 The ephemeris files and file-related functions
 
 ```{eval-rst}

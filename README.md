@@ -27,6 +27,8 @@ The module is called `swisseph3`. pyswisseph and pysweph install a module called
 
 Constants have the names of the Swiss Ephemeris C library, as in the Swiss Ephemeris manual, e.g. `swe.SE_SUN`, `swe.SEFLG_SPEED`, `swe.SE_GREG_CAL`. The shorter names of pyswisseph (`swe.SUN`, `swe.FLG_SPEED`, `swe.GREG_CAL`) remain available for compatibility.
 
+Settings such as `swe.set_sid_mode()` apply only in the thread that makes them. `swe.Context()` gives a state of its own with its own settings, valid in every thread; its methods are the module functions that use the settings (see the quickstart, "Several settings and threads: contexts").
+
 ## Documentation
 
 - On astro.com, as a web page and as PDF: https://www.astro.com/swisseph/doc/pyswisseph3.htm and https://www.astro.com/swisseph/doc/pyswisseph3.pdf

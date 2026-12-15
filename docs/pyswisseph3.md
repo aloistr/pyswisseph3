@@ -2,7 +2,7 @@
 
 Python extension to Swiss Ephemeris 3, maintained by Astrodienst AG.
 
-Version 0.1.2, 15 December 2026 (Swiss Ephemeris 3.01.01).
+Version 3.01.01 (on PyPI: 3.1.1), with Swiss Ephemeris 3.01.01.
 
 # Quickstart
 
@@ -365,6 +365,35 @@ print(res.serr)                          # within polar circle, switched to Porp
 
 `serr` is `""` if there is no warning.
 
+## Several settings and threads: contexts
+
+Settings such as `set_ephe_path()`, `set_topo()` and `set_sid_mode()` are
+kept per thread (since Swiss Ephemeris 3.00.01): a setting made in one
+thread does not apply in another thread, e.g. in a thread pool or in the
+worker threads of a web server. There the functions use the default
+settings, e.g. the sidereal mode Fagan/Bradley.
+
+A `swisseph3.Context` has settings, open files and saved positions of its
+own (Swiss Ephemeris 3.01.00 and later, programmer's manual chapter 20). Its
+methods are the module functions that use these settings, with the same
+arguments, results and errors; they use the settings of the context in
+whatever thread they are called:
+
+```python
+lahiri = swe.Context()
+lahiri.set_sid_mode(swe.SE_SIDM_LAHIRI)
+raman = swe.Context()
+raman.set_sid_mode(swe.SE_SIDM_RAMAN)
+xx, retflags = lahiri.calc_ut(jd, swe.SE_MOON, swe.SEFLG_SIDEREAL)
+cusps, ascmc = raman.houses_ex(jd, 47.37, 8.55, b'P', swe.SEFLG_SIDEREAL)
+```
+
+Contexts are independent of each other and of the module functions. The
+functions that use no settings (`julday()`, `revjul()`, `degnorm()`,
+`cotrans()` and the like) exist only as module functions. A context must not
+be used by two threads at the same time. Its files are closed and its memory
+is freed when the object is deleted.
+
 ## Differences from pyswisseph and pysweph
 
 - **Module name**: `import swisseph3 as swe` instead of
@@ -408,8 +437,9 @@ print(res.serr)                          # within polar circle, switched to Porp
   twilight bit (e.g. `SE_BIT_CIVIL_TWILIGHT`) gave the time for the Sun's
   twilight horizon instead of the star's rising or setting.
 - Versions: `swe.__release__` is the version of pyswisseph3,
-  `swe.version` the version of the Swiss Ephemeris library (3.01.01 in
-  pyswisseph3 0.1.2).
+  `swe.version` the version of the Swiss Ephemeris library. Since 3.1.1 the
+  version of pyswisseph3 is that of the Swiss Ephemeris it contains:
+  pyswisseph3 3.1.1 (3.01.01) contains Swiss Ephemeris 3.01.01.
 
 ## Further reading
 
@@ -467,6 +497,44 @@ exception swisseph3.Error
 ```
 
 Common base class for all non-exit exceptions.
+
+
+## Contexts
+
+### Context
+
+```
+class swisseph3.Context
+```
+
+A state of the Swiss Ephemeris of its own: ephemeris path, observer
+position, sidereal mode, open files and saved positions.
+
+The functions of the module use the state of the calling thread; their
+settings (set\_ephe\_path(), set\_topo(), set\_sid\_mode()) apply only in that
+thread. The methods of a Context use the settings of the context, in
+whatever thread they are called, and do not change the settings of the
+module functions or of other contexts. A context must not be used by two
+threads at the same time.
+
+Every module function that uses this state is also a method of Context,
+with the same arguments, results and errors (73 methods, e.g. calc\_ut(),
+houses\_ex(), sol\_eclipse\_when\_loc(), set\_topo(), close()). The functions
+that use no state (julday(), revjul(), degnorm(), cotrans() etc.) are
+only module functions.
+
+A new context looks for the ephemeris files as the module does after its
+import (set\_ephe\_path() without a path). Its files are closed and its
+memory is freed when the object is deleted.
+
+**Example:**
+
+```python
+>>> jd = swe.julday(2026, 12, 15, 12.0)
+>>> ctx = swe.Context()
+>>> ctx.set_sid_mode(swe.SE_SIDM_LAHIRI)
+>>> xx, retflags = ctx.calc_ut(jd, swe.SE_MOON, swe.SEFLG_SIDEREAL)
+```
 
 
 ## 2 The ephemeris files and file-related functions

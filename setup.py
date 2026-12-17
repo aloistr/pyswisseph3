@@ -39,8 +39,15 @@ swe_sources = [
     'libswe/swemplan.c',
     'libswe/sweph.c',
     'libswe/swephlib.c',
+    'libswe/swecross.c',
+    'libswe/swefixstar.c',
+    'libswe/swesid.c',
+    'libswe/swefile.c',
+    'libswe/sweapp.c',
     'libswe/sepl_18.c',
     'libswe/sepl_12.c',
+    'libswe/sefstars_dat.c',
+    'libswe/seorbel_dat.c',
 ]
 
 # SE3 headers: a change in one of them rebuilds the module

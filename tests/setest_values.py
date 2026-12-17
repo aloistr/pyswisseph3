@@ -3,7 +3,7 @@
 # tests/reference/make_setest_values.py from t.exp of setest, the test
 # program of Swiss Ephemeris 3 (developed in cooperation with Rüdiger
 # Plantiko, by Dieter Koch; maintained by Alois Treindl since July 2021).
-# t.exp: Swiss Ephemeris 3.01.01, made 15.12.2026 05:53:42.
+# t.exp: Swiss Ephemeris 3.02.00, made 16.12.2026 13:51:24.
 # Do not edit; run the script again after a new t.exp.
 
 # setest 1.1: swe_calc( ) - Julian Date with Ephemeris Time
@@ -285,7 +285,7 @@ RISE_TRANS_TRUE_HOR = [
 
 # setest 9.3: swe_heliacal_ut( )
 HELIACAL_UT = [
-    {'geolat': 52.0, 'geolon': 11.0, 'altitude': 132.0, 'atpress': 1000.0, 'attemp': 15.0, 'athumid': 40.0, 'atktot': 0.25, 'obsage': 36.0, 'obsSN': 1.0, 'jd': 2415020.6, 'helflag': 0, 'evtype': 1, 'object': 'Regulus', 'rc': 0, 'xxtret': (2415274.6429977603, 2415274.651226925, 2415274.6599537744)},
+    {'geolat': 52.0, 'geolon': 11.0, 'altitude': 132.0, 'atpress': 1000.0, 'attemp': 15.0, 'athumid': 40.0, 'atktot': 0.25, 'obsage': 36.0, 'obsSN': 1.0, 'jd': 2415020.6, 'helflag': 0, 'evtype': 1, 'object': 'Regulus', 'rc': 0, 'xxtret': (2415274.643005602, 2415274.6513389335, 2415274.659961616)},
 ]
 
 # setest 9.4: swe_heliacal_pheno_ut()( )

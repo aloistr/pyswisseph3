@@ -96,8 +96,11 @@ compiled into the library: for this period no files are needed. Other
 years need ephemeris files of 600 years each, e.g. `sepl_06.se3` for 600 CE
 to 1199 CE (table of all files in the Swiss Ephemeris 3 documentation:
 <https://www.astro.com/swisseph/doc/swisseph3.htm#the-swiss-ephemeris-compression-of-jpl-de441>).
-Files are also needed for other asteroids, for fixed stars
-(`sefstars.txt`) and for the JPL ephemeris. Without them, the functions raise `swisseph3.Error`, e.g.
+Files are also needed for other asteroids and for the JPL ephemeris.
+The fixed stars of `sefstars.txt` and the fictitious bodies of `seorbel.txt`
+are built into the library since Swiss Ephemeris 3.02; a file of that name
+in the ephemeris path has priority over the built-in data. Without the
+needed files, the functions raise `swisseph3.Error`, e.g.
 "SwissEph file 'sepl_06.se3' not found".
 
 Tell Swiss Ephemeris where the files are, before any other calculation:
@@ -227,7 +230,7 @@ is freed when the object is deleted.
 - Versions: `swe.__release__` is the version of pyswisseph3,
   `swe.version` the version of the Swiss Ephemeris library. Since 3.1.1 the
   version of pyswisseph3 is that of the Swiss Ephemeris it contains:
-  pyswisseph3 3.1.1 (3.01.01) contains Swiss Ephemeris 3.01.01.
+  pyswisseph3 3.2.0 (3.02.00) contains Swiss Ephemeris 3.02.00.
 
 ## Further reading
 

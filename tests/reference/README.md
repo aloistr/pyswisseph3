@@ -17,5 +17,6 @@ After a new SE3 version, make `t.exp` in the SE3 sources (see
     python3 tests/reference/make_setest_values.py <path>/setest/t.exp tests/setest_values.py
     make test
 
-The star file `tests/sefstars.txt` is the one of the SE3 sources
-(`ephe/sefstars.txt`).
+The tests use the fixed stars built into the library since Swiss Ephemeris
+3.02 (the data of `ephe/optional/sefstars.txt` of the SE3 sources); the
+folder `tests/` has no star file.

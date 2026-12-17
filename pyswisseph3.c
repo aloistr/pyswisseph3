@@ -25,9 +25,9 @@
  * version of the Swiss Ephemeris library is swisseph3.version.
  * Numbering 0.x up to 0.1.2. Since 3.1.1 (Alois, 2026-12-15) the version is
  * the number of the Swiss Ephemeris release it contains, in the short form
- * of PyPI: 3.1.1 = Swiss Ephemeris 3.01.01. */
-#define PYSWE3_RELEASE          "3.1.1"
-#define PYSWE3_DATE             20261215
+ * of PyPI: 3.1.1 = Swiss Ephemeris 3.01.01, 3.2.0 = 3.02.00. */
+#define PYSWE3_RELEASE          "3.2.0"
+#define PYSWE3_DATE             20261217
 
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
@@ -1614,8 +1614,7 @@ PyDoc_STRVAR(pyswe_fixstar__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph3.Error: if the star or the star file is not found, or on\n"
-"        another fatal error.");
+"    swisseph3.Error: if the star is not found, or on another fatal error.");
 
 static PyObject * pyswe_fixstar_c FUNCARGS_CTX_KEYWDS
 {
@@ -1656,8 +1655,7 @@ PyDoc_STRVAR(pyswe_fixstar2__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph3.Error: if the star is not found (also if the star file is\n"
-"        missing), or on another fatal error.");
+"    swisseph3.Error: if the star is not found, or on another fatal error.");
 
 static PyObject * pyswe_fixstar2_c FUNCARGS_CTX_KEYWDS
 {
@@ -1706,8 +1704,7 @@ PyDoc_STRVAR(pyswe_fixstar2_mag__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph3.Error: if the star is not found (also if the star file is\n"
-"        missing).\n"
+"    swisseph3.Error: if the star is not found.\n"
 "\n"
 "Example:\n"
 "    >>> mag, stnam = swe.fixstar2_mag(\"Sirius\")\n"
@@ -1737,8 +1734,9 @@ PyDoc_STRVAR(pyswe_fixstar2_ut__doc__,
 "and they search star names in a slightly different way (see star below).\n"
 "For new code, fixstar2_ut() and fixstar2() are recommended.\n"
 "\n"
-"The star data are read from the star file sefstars.txt, which must be in\n"
-"the ephemeris path (see set_ephe_path()). Distances are in AU; multiply\n"
+"The star data of sefstars.txt are built into the library (since Swiss\n"
+"Ephemeris 3.02); a file sefstars.txt in the ephemeris path (see\n"
+"set_ephe_path()) has priority over them. Distances are in AU; multiply\n"
 "them by SE_AUNIT_TO_LIGHTYEAR or SE_AUNIT_TO_PARSEC for light years or\n"
 "parsec. The speeds contain the components of precession, nutation,\n"
 "aberration, parallax and the proper motion of the star.\n"
@@ -1775,8 +1773,7 @@ PyDoc_STRVAR(pyswe_fixstar2_ut__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph3.Error: if the star is not found (also if the star file is\n"
-"        missing), or on another fatal error.\n"
+"    swisseph3.Error: if the star is not found, or on another fatal error.\n"
 "\n"
 "Example:\n"
 "    >>> xx, stnam, retflags = swe.fixstar2_ut(\"Aldebaran\", 2461000.5)\n"
@@ -1819,7 +1816,7 @@ PyDoc_STRVAR(pyswe_fixstar_mag__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph3.Error: if the star or the star file is not found.\n"
+"    swisseph3.Error: if the star is not found.\n"
 "\n"
 "Example:\n"
 "    >>> mag, stnam = swe.fixstar_mag(\"sir\")\n"
@@ -1871,8 +1868,7 @@ PyDoc_STRVAR(pyswe_fixstar_ut__doc__,
 "    none.\n"
 "\n"
 "Raises:\n"
-"    swisseph3.Error: if the star or the star file is not found, or on\n"
-"        another fatal error.\n"
+"    swisseph3.Error: if the star is not found, or on another fatal error.\n"
 "\n"
 "Example:\n"
 "    >>> xx, stnam, retflags = swe.fixstar_ut(\"aldeb\", 2461000.5)\n"
@@ -2196,7 +2192,8 @@ PyDoc_STRVAR(pyswe_get_current_file_data__doc__,
 "        - 2: unused in Swiss Ephemeris 3 (main asteroid file in version 2);\n"
 "        - 3: file of another asteroid or of a planetary moon, if such an object\n"
 "          was computed;\n"
-"        - 4: fixed star file.\n"
+"        - 4: fixed star file (\"sefstars.txt\" for the star data built into\n"
+"          the library).\n"
 "\n"
 "Returns:\n"
 "    tuple: (path, start, end, denum)\n"
@@ -4802,7 +4799,9 @@ PyDoc_STRVAR(pyswe_set_ephe_path__doc__,
 "\n"
 "The ephemeris data for the years 1200 to 2400 is compiled into the library,\n"
 "so no files are needed for that period. Files are needed for other years,\n"
-"for asteroids, for fixed stars (sefstars.txt) and for the JPL ephemeris.\n"
+"for asteroids and for the JPL ephemeris. The fixed stars of sefstars.txt and\n"
+"the fictitious bodies of seorbel.txt are built into the library (since Swiss\n"
+"Ephemeris 3.02); a file of that name in the ephemeris path has priority.\n"
 "Asteroid files are looked for in the subdirectories ast0, ast1, ... of the\n"
 "ephemeris directory (asteroids 0 to 999 in ast0, 1000 to 1999 in ast1, etc.)\n"
 "and, if not found there, in the ephemeris directory itself.\n"

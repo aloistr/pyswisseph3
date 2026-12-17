@@ -2,7 +2,7 @@
 
 Python extension to Swiss Ephemeris 3, maintained by Astrodienst AG.
 
-Version 3.01.01 (on PyPI: 3.1.1), with Swiss Ephemeris 3.01.01.
+Version 3.02.00 (on PyPI: 3.2.0), with Swiss Ephemeris 3.02.00.
 
 # Quickstart
 
@@ -308,8 +308,11 @@ compiled into the library: for this period no files are needed. Other
 years need ephemeris files of 600 years each, e.g. `sepl_06.se3` for 600 CE
 to 1199 CE (table of all files in the Swiss Ephemeris 3 documentation:
 <https://www.astro.com/swisseph/doc/swisseph3.htm#the-swiss-ephemeris-compression-of-jpl-de441>).
-Files are also needed for other asteroids, for fixed stars
-(`sefstars.txt`) and for the JPL ephemeris. Without them, the functions raise `swisseph3.Error`, e.g.
+Files are also needed for other asteroids and for the JPL ephemeris.
+The fixed stars of `sefstars.txt` and the fictitious bodies of `seorbel.txt`
+are built into the library since Swiss Ephemeris 3.02; a file of that name
+in the ephemeris path has priority over the built-in data. Without the
+needed files, the functions raise `swisseph3.Error`, e.g.
 "SwissEph file 'sepl_06.se3' not found".
 
 Tell Swiss Ephemeris where the files are, before any other calculation:
@@ -439,7 +442,7 @@ is freed when the object is deleted.
 - Versions: `swe.__release__` is the version of pyswisseph3,
   `swe.version` the version of the Swiss Ephemeris library. Since 3.1.1 the
   version of pyswisseph3 is that of the Swiss Ephemeris it contains:
-  pyswisseph3 3.1.1 (3.01.01) contains Swiss Ephemeris 3.01.01.
+  pyswisseph3 3.2.0 (3.02.00) contains Swiss Ephemeris 3.02.00.
 
 ## Further reading
 
@@ -554,7 +557,9 @@ a path, which selects the path built into the library.
 
 The ephemeris data for the years 1200 to 2400 is compiled into the library,
 so no files are needed for that period. Files are needed for other years,
-for asteroids, for fixed stars (sefstars.txt) and for the JPL ephemeris.
+for asteroids and for the JPL ephemeris. The fixed stars of sefstars.txt and
+the fictitious bodies of seorbel.txt are built into the library (since Swiss
+Ephemeris 3.02); a file of that name in the ephemeris path has priority.
 Asteroid files are looked for in the subdirectories ast0, ast1, ... of the
 ephemeris directory (asteroids 0 to 999 in ast0, 1000 to 1999 in ast1, etc.)
 and, if not found there, in the ephemeris directory itself.
@@ -672,7 +677,8 @@ compiled into the library, path is the file name without a directory, e.g.
   - 2: unused in Swiss Ephemeris 3 (main asteroid file in version 2);
   - 3: file of another asteroid or of a planetary moon, if such an object
     was computed;
-  - 4: fixed star file.
+  - 4: fixed star file (\"sefstars.txt\" for the star data built into
+    the library).
 
 **Returns:**
 
@@ -1207,8 +1213,9 @@ and fixstar(), but are a lot faster if many star positions are calculated,
 and they search star names in a slightly different way (see star below).
 For new code, fixstar2\_ut() and fixstar2() are recommended.
 
-The star data are read from the star file sefstars.txt, which must be in
-the ephemeris path (see set\_ephe\_path()). Distances are in AU; multiply
+The star data of sefstars.txt are built into the library (since Swiss
+Ephemeris 3.02); a file sefstars.txt in the ephemeris path (see
+set\_ephe\_path()) has priority over them. Distances are in AU; multiply
 them by SE\_AUNIT\_TO\_LIGHTYEAR or SE\_AUNIT\_TO\_PARSEC for light years or
 parsec. The speeds contain the components of precession, nutation,
 aberration, parallax and the proper motion of the star.
@@ -1248,8 +1255,7 @@ none.
 
 **Raises:**
 
-- **swisseph3.Error**: if the star is not found (also if the star file is
-  missing), or on another fatal error.
+- **swisseph3.Error**: if the star is not found, or on another fatal error.
 
 **Example:**
 
@@ -1290,8 +1296,7 @@ none.
 
 **Raises:**
 
-- **swisseph3.Error**: if the star is not found (also if the star file is
-  missing), or on another fatal error.
+- **swisseph3.Error**: if the star is not found, or on another fatal error.
 
 
 ### fixstar\_ut()
@@ -1333,8 +1338,7 @@ none.
 
 **Raises:**
 
-- **swisseph3.Error**: if the star or the star file is not found, or on
-  another fatal error.
+- **swisseph3.Error**: if the star is not found, or on another fatal error.
 
 **Example:**
 
@@ -1374,8 +1378,7 @@ none.
 
 **Raises:**
 
-- **swisseph3.Error**: if the star or the star file is not found, or on
-  another fatal error.
+- **swisseph3.Error**: if the star is not found, or on another fatal error.
 
 
 ### fixstar2\_mag()
@@ -1415,8 +1418,7 @@ none.
 
 **Raises:**
 
-- **swisseph3.Error**: if the star is not found (also if the star file is
-  missing).
+- **swisseph3.Error**: if the star is not found.
 
 **Example:**
 
@@ -1453,7 +1455,7 @@ none.
 
 **Raises:**
 
-- **swisseph3.Error**: if the star or the star file is not found.
+- **swisseph3.Error**: if the star is not found.
 
 **Example:**
 

@@ -11,5 +11,7 @@ include libswe/LICENSE
 include libswe/swecl.c libswe/swedate.c libswe/swehel.c libswe/swehouse.c
 include libswe/swejpl.c libswe/swemmoon.c libswe/swemplan.c libswe/sweph.c
 include libswe/swephlib.c libswe/sepl_18.c libswe/sepl_12.c
+include libswe/swecross.c libswe/swefixstar.c libswe/swesid.c libswe/swefile.c
+include libswe/sweapp.c libswe/sefstars_dat.c libswe/seorbel_dat.c
 include libswe/swedll.h libswe/swehouse.h libswe/swejpl.h libswe/swenut2000a.h
 include libswe/sweodef.h libswe/sweph.h libswe/swephexp.h libswe/swephlib.h

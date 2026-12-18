@@ -23,19 +23,18 @@ pyswisseph3 needs Python 3.9 or newer. PyPI has ready-built packages for Linux, 
 import swisseph3 as swe
 ```
 
-The module is called `swisseph3`. pyswisseph and pysweph install a module called `swisseph`, so they can stay installed beside pyswisseph3. A program written for them uses pyswisseph3 when its import line is changed from `import swisseph as swe` to `import swisseph3 as swe`; the other differences are listed in the quickstart of the documentation.
+The module is called `swisseph3`. pyswisseph and pysweph install a module called `swisseph`, so they can stay installed beside pyswisseph3. A program written for them uses pyswisseph3 when its import line is changed from `import swisseph as swe` to `import swisseph3 as swe`; the other differences are listed in the documentation, page "Differences from pyswisseph and pysweph".
 
 Constants have the names of the Swiss Ephemeris C library, as in the Swiss Ephemeris manual, e.g. `swe.SE_SUN`, `swe.SEFLG_SPEED`, `swe.SE_GREG_CAL`. The shorter names of pyswisseph (`swe.SUN`, `swe.FLG_SPEED`, `swe.GREG_CAL`) remain available for compatibility.
 
-Settings such as `swe.set_sid_mode()` apply only in the thread that makes them. `swe.Context()` gives a state of its own with its own settings, valid in every thread; its methods are the module functions that use the settings (see the quickstart, "Several settings and threads: contexts").
+Settings such as `swe.set_sid_mode()` apply only in the thread that makes them. `swe.Context()` gives a state of its own with its own settings, valid in every thread; its methods are the module functions that use the settings (see the documentation, page "Threads and contexts").
 
 ## Documentation
 
-- On astro.com, as a web page and as PDF: https://www.astro.com/swisseph/doc/pyswisseph3.htm and https://www.astro.com/swisseph/doc/pyswisseph3.pdf
-- In this repository, in one file: https://github.com/aloistr/pyswisseph3/blob/main/docs/pyswisseph3.md
+- On astro.com: https://www.astro.com/swisseph/bindings/python/ (all Swiss Ephemeris bindings: https://www.astro.com/swisseph/bindings/)
 - In Python, for each function: `help(swe.calc_ut)`
 
-The quickstart in the documentation lists the differences from pyswisseph and pysweph, among them the indexing of house cusps.
+The documentation lists the differences from pyswisseph and pysweph, among them the indexing of house cusps.
 
 ## Questions and bug reports
 

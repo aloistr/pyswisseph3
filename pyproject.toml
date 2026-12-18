@@ -39,7 +39,7 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://github.com/aloistr/pyswisseph3"
-Documentation = "https://www.astro.com/swisseph/doc/pyswisseph3.htm"
+Documentation = "https://www.astro.com/swisseph/bindings/python/"
 Repository = "https://github.com/aloistr/pyswisseph3"
 "Mailing list" = "https://groups.io/g/swisseph"
 "Swiss Ephemeris" = "https://www.astro.com/swisseph/"

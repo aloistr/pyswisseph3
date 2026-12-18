@@ -1,0 +1,15 @@
+{#- Standard bar of the Swiss Ephemeris bindings, the first element of every
+    page (brief of se3work, rule 10, Alois 18-dec-2026); version and tag
+    come from docs/conf.py (se3_bar). -#}
+{%- extends "!layout.html" %}
+{%- block extrahead %}
+<style>
+.se3-bar{box-sizing:border-box;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:6px 14px;background:#2b4a6f;color:#fff;font:600 15px sans-serif;}
+.se3-bar a{color:#fff;text-decoration:underline;font-weight:400;}
+/* alabaster: below 940px the body has a padding of 20px 30px; the bar
+   takes it back, so that it spans the full width there too */
+@media screen and (max-width: 940px){.se3-bar{margin:-20px -30px 20px -30px;}}
+</style>
+{{ super() }}
+{%- endblock %}
+{%- block header %}<div class="se3-bar"><span>Python binding for Swiss Ephemeris 3 &nbsp;-&nbsp; pyswisseph3 {{ se3_bar }}</span><a href="/swisseph/bindings/">All Swiss Ephemeris bindings</a></div>{% endblock %}

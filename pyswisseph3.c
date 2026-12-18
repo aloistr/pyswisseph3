@@ -25,9 +25,11 @@
  * version of the Swiss Ephemeris library is swisseph3.version.
  * Numbering 0.x up to 0.1.2. Since 3.1.1 (Alois, 2026-12-15) the version is
  * the number of the Swiss Ephemeris release it contains, in the short form
- * of PyPI: 3.1.1 = Swiss Ephemeris 3.01.01, 3.2.0 = 3.02.00. */
-#define PYSWE3_RELEASE          "3.2.0"
-#define PYSWE3_DATE             20261217
+ * of PyPI: 3.1.1 = Swiss Ephemeris 3.01.01, 3.2.0 = 3.02.00. A release of
+ * the binding alone takes its own patch number (Alois, 18-dec-2026):
+ * 3.2.1 = binding fix with Swiss Ephemeris 3.02.00. */
+#define PYSWE3_RELEASE          "3.2.1"
+#define PYSWE3_DATE             20261218
 
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
